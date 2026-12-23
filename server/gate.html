@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate: visitors</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template:56px 1fr/minmax(320px,400px) 1fr;font:15px Arial,sans-serif;color:#111827;background:#fff}
+header{grid-column:1/3;display:flex;align-items:center;gap:10px;padding:0 14px;background:#1e293b;color:#fff}header b{font-size:19px;margin-right:auto}header form{margin:0}
+button{font:inherit;min-height:38px;padding:6px 12px;border:1px solid #6b7280;border-radius:7px;background:#fff;color:#111827;cursor:pointer}.go{background:#15803d;border-color:#15803d;color:#fff}.no{color:#b91c1c;border-color:#b91c1c}
+#list{overflow:auto;padding:12px}#map{min-height:0}h2{font-size:15px;margin:14px 0 8px}h2:first-child{margin-top:0}
+.card{border:1px solid #d1d5db;border-radius:8px;padding:10px;margin-bottom:8px}.card.sel{outline:3px solid #1d4ed8}.card.bad{background:#fef2f2;border-color:#dc2626}
+.top{display:flex;gap:8px;align-items:baseline}.top b{font-size:17px}.code{font-size:20px;font-weight:bold;margin-left:auto}.card div{margin-top:3px;overflow-wrap:anywhere}.alert{color:#b91c1c;font-weight:bold}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px!important}
+#msg{color:#b91c1c;font-weight:bold}ul{margin:8px 0 0;padding-left:18px}dialog{border:0;border-radius:10px;text-align:center;max-width:92vw}dialog img{width:min(340px,80vw)}
+@media(max-width:760px){body{grid-template:56px 42vh 1fr/1fr}header{grid-column:1}#map{order:1}#list{order:2}header{order:0}}
+@media print{body>*:not(dialog){display:none}dialog button{display:none}}
+</style></head><body>
+<header><b>Gate: visitors</b><button id="qr">Gate QR</button><form method="post" action="/logout"><button>Logout</button></form></header>
+<div id="list"><div id="msg" role="alert"></div><div id="items">Loading...</div></div><div id="map"></div>
+<dialog id="dlg"><h1>RGIPT visitor pass</h1><p>Scan to enter / Entry ke liye scan karein</p><img id="qrimg" alt="QR code of the visitor form"><p id="qrurl"></p><p id="qrwarn" class="alert"></p><button onclick="print()">Print</button> <button onclick="this.closest('dialog').close()">Close</button></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const map = L.map("map").setView([13.1264, 77.8099], 17), dots = {};
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 18, attribution: "Tiles © Esri" }).addTo(map);
+let sel = null, line = null, detail = null, passes = [];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clock = t => t ? new Date(t * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const NAME = { waiting: "Waiting", inside: "Inside", leaving: "Leaving", out: "Left", refused: "Refused", expired: "No answer", cancelled: "Cancelled" };
+
+async function api(url, opt) {
+    const r = await fetch(url, Object.assign({ cache: "no-store" }, opt));
+    if (r.status === 401) { location.href = "/login"; throw new Error("login"); }
+    const d = await r.json(); if (!r.ok) throw new Error(d.error); return d;
+}
+function card(p, now) {
+    const acts = { waiting: [["allow", "Allow entry", "go"], ["refuse", "Refuse", "no"]], inside: [["exit", "Exit done", ""]], leaving: [["exit", "Exit done", "go"], ["allow", "Still inside", ""]] }[p.status] || [];
+    const seen = p.last ? "Last GPS " + Math.max(0, Math.round((now - p.last.t) / 60)) + " min ago, ±" + p.last.acc + " m" : p.status === "waiting" ? "GPS: " + ({ ok: "working", denied: "REFUSED" }[p.gps] || "not yet") : "No GPS received";
+    return `<div class="card ${p.alerts.length ? "bad" : ""} ${p.id === sel ? "sel" : ""}"><div class="top"><b>${esc(p.name)}</b><span>${NAME[p.status]}</span><span class="code">${esc(p.code)}</span></div>
+      <div>${esc(p.purpose)} for ${esc(p.meet)}, ${esc(p.place)}</div><div>${esc(p.phone)}${p.vehicle ? ", " + esc(p.vehicle) : ""}</div>
+      <div>${p.allowed ? "In " + clock(p.allowed) : "Form " + clock(p.created)}${p.closed && p.allowed ? ", out " + clock(p.closed) : ""}</div><div>${seen}</div>
+      ${p.alerts.map(a => `<div class="alert">⚠ ${esc(a)}</div>`).join("")}
+      <div class="row">${acts.map(a => `<button class="${a[2]}" data-id="${p.id}" data-act="${a[0]}">${a[1]}</button>`).join("")}${p.allowed ? `<button data-id="${p.id}" data-act="trail">${p.id === sel ? "Hide path" : "Show path"}</button>` : ""}</div>
+      ${p.id === sel && detail ? `<ul>${detail.events.map(e => `<li>${clock(e.t)}: ${esc(e.text)}</li>`).join("")}</ul>` : ""}</div>`;
+}
+async function refresh() {
+    try {
+        const d = await api("/gate/passes"); passes = d.passes;
+        if (sel) detail = await api("/gate/pass/" + sel).catch(() => null);
+        const groups = [["Waiting at the gate", ["waiting"]], ["Inside now", ["inside", "leaving"]], ["Finished (kept " + d.keep_days + " days)", ["out", "refused", "expired", "cancelled"]]];
+        const html = groups.map(([t, st]) => { const g = passes.filter(p => st.includes(p.status)); return `<h2>${t}: ${g.length}</h2>` + g.map(p => card(p, d.now)).join(""); }).join("");
+        if ($("items").dataset.h !== html) { $("items").innerHTML = html; $("items").dataset.h = html; }
+        const need = passes.filter(p => p.status === "waiting" || p.alerts.length).length;
+        document.title = (need ? "(" + need + ") " : "") + "Gate: visitors"; $("msg").textContent = "";
+        const live = new Set();
+        passes.filter(p => p.status === "inside" && p.last).forEach(p => {
+            live.add(p.id); const at = [p.last.lat, p.last.lon], c = p.alerts.length ? "#dc2626" : "#1d4ed8";
+            if (!dots[p.id]) dots[p.id] = L.circleMarker(at, { radius: 9, color: "#fff", weight: 3, fillOpacity: 1 }).bindTooltip(esc(p.name), { permanent: true, direction: "top", offset: [0, -8] }).addTo(map);
+            dots[p.id].setLatLng(at).setStyle({ fillColor: c });
+        });
+        Object.keys(dots).forEach(id => { if (!live.has(id)) { map.removeLayer(dots[id]); delete dots[id]; } });
+        if (line) { map.removeLayer(line); line = null; }
+        if (detail && detail.trail.length) line = L.polyline(detail.trail.map(t => [t[0], t[1]]), { color: "#facc15", weight: 5 }).addTo(map);
+    } catch (e) { if (e.message !== "login") $("msg").textContent = "Not updated: server not reachable"; }
+}
+$("items").onclick = async ev => {
+    const b = ev.target.closest("button[data-act]"); if (!b) return;
+    const { id, act } = b.dataset;
+    if (act === "trail") { sel = sel === id ? null : id; detail = null; await refresh(); if (line) map.fitBounds(line.getBounds().pad(.3), { maxZoom: 19 }); return; }
+    if (act !== "allow" && !confirm(b.textContent + "?")) return;
+    try { await api("/gate/pass/" + id + "/" + act, { method: "POST" }); } catch (e) { alert(e.message); }
+    refresh();
+};
+$("qr").onclick = async () => {
+    const { url } = await api("/gate/info"); $("qrimg").src = "/gate/qr.svg"; $("qrurl").textContent = url + "/pass";
+    $("qrwarn").textContent = url.startsWith("https://") ? "" : "Visitors cannot use this QR: start the server with start_public.bat first."; $("dlg").showModal();
+};
+refresh(); setInterval(refresh, 4000);
+</script></body></html>

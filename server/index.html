@@ -1,0 +1,2407 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0">
+
+<title>College Tracking System</title>
+
+<link
+rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<script
+src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+</script>
+
+
+
+
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #111827;
+    overflow: hidden;
+}
+
+/* ================= HEADER ================= */
+
+.header {
+    height: 60px;
+    background: #1e293b;
+    color: white;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    font-size: 22px;
+    font-weight: bold;
+    position: relative;
+    z-index: 1000;
+}
+
+.header-link { color:#fff; background:#334155; padding:8px 12px; border-radius:6px; font-size:15px; font-weight:normal; text-decoration:none; }
+
+/* ================= MAP ================= */
+
+#map {
+    width: 100%;
+    height: calc(100vh - 60px);
+    background: #d1d5db;
+}
+
+/* ================= CONTROL PANEL ================= */
+
+.control-panel {
+    position: absolute;
+    top: 75px;
+    left: 15px;
+    z-index: 1000;
+    background: rgba(15,23,42,0.95);
+    color: white;
+    padding: 14px;
+    border-radius: 10px;
+    width: 230px;
+    box-shadow: 0 5px 18px rgba(0,0,0,0.4);
+}
+
+.status-row {
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffaa00;
+    margin-right: 5px;
+}
+
+.object-id {
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: #93c5fd;
+    font-weight: bold;
+}
+
+/* ================= BUTTONS ================= */
+
+.control-button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 9px 10px;
+    border: none;
+    border-radius: 6px;
+    background: #475569;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.gps-button {
+    background: #009fe3;
+}
+
+.reset-button {
+    background: #dc2626;
+}
+
+.gps-button:hover {
+    background: #0085bd;
+}
+
+.reset-button:hover {
+    background: #b91c1c;
+}
+
+/* ================= GPS INFO ================= */
+
+.gps-info {
+    margin-top: 8px;
+    font-size: 11px;
+    color: #cbd5e1;
+    line-height: 1.5;
+}
+
+/* ================= GPS MARKER ================= */
+
+.gps-marker {
+    width: 20px;
+    height: 20px;
+    background: #00aaff;
+    border: 3px solid white;
+    border-radius: 50%;
+    box-shadow:
+        0 0 8px #00aaff,
+        0 0 18px #00aaff,
+        0 0 30px rgba(0,170,255,0.6);
+}
+
+/* ================= OTHER OBJECT MARKER ================= */
+
+.object-marker {
+    width: 18px;
+    height: 18px;
+    background: #ff7a00;
+    border: 3px solid white;
+    border-radius: 50%;
+    box-shadow:
+        0 0 8px #ff7a00,
+        0 0 15px rgba(255,122,0,0.6);
+}
+
+/* ================= POPUP ================= */
+
+.object-popup {
+    text-align: center;
+    min-width: 190px;
+}
+
+.object-popup h3 {
+    margin: 5px 0 8px;
+    font-size: 16px;
+}
+
+.object-popup img {
+    width: 170px;
+    max-height: 130px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-top: 5px;
+}
+
+.object-popup p {
+    margin: 7px 0;
+    font-size: 13px;
+}
+
+/* ================= BUILDING CLICK ZONE ================= */
+
+.building-zone {
+    fill: transparent;
+    fill-opacity: 0;
+    stroke: transparent;
+    stroke-opacity: 0;
+    cursor: pointer;
+}
+
+/* ================= LEGEND ================= */
+
+.legend {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    z-index: 1000;
+    background: rgba(15,23,42,0.92);
+    color: white;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.legend-item {
+    margin: 5px 0;
+}
+
+.legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+
+.live-dot {
+    background: #00aaff;
+}
+
+.other-dot {
+    background: #ff7a00;
+}
+
+/* ================= ARCORE DETECTIONS ================= */
+
+.detected-dot {
+    background: #22c55e;
+    border: 2px solid white;
+}
+
+.det-marker {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid white;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    line-height: 1;
+}
+
+.det-marker.stale {
+    opacity: 0.45;
+}
+
+.det-popup table {
+    margin: 6px auto 0;
+    font-size: 12px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.det-popup td {
+    padding: 2px 6px;
+}
+
+.det-popup td:first-child {
+    color: #64748b;
+}
+
+.campus-dot {
+    background: #ff8800;
+}
+
+/* ================= MOBILE ================= */
+
+@media (max-width: 600px) {
+
+    .header {
+        height: 52px;
+        font-size: 17px;
+        padding: 0 12px;
+    }
+
+    #map {
+        height: calc(100vh - 52px);
+    }
+
+    .control-panel {
+        top: 62px;
+        left: 8px;
+        width: 195px;
+        padding: 10px;
+    }
+
+    .legend {
+        bottom: 10px;
+        right: 10px;
+        font-size: 11px;
+    }
+
+}
+
+
+/* ================= ADMIN: VISITORS ================= */
+.header-actions { margin-left: auto; display: flex; gap: 8px; }
+.header-actions form { margin: 0; }
+.header-actions button { background: #334155; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+.visitor-panel { display: none; position: absolute; z-index: 1900; top: 68px; right: 12px; width: min(330px, calc(100vw - 24px)); max-height: calc(100vh - 90px); overflow-y: auto; background: #0f172a; color: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 5px 20px #0008; }
+.visitor-panel.open { display: block; }
+.visitor-panel h3 { margin: 4px 0 8px; font-size: 15px; }
+.visitor-panel h3:not(:first-child) { margin-top: 18px; }
+.visitor-row { display: block; width: 100%; text-align: left; background: #1e293b; color: #fff; border: 0; border-radius: 6px; padding: 9px 10px; margin-bottom: 6px; cursor: pointer; font-size: 14px; }
+.visitor-row small { display: block; color: #cbd5e1; font-size: 12px; margin-top: 2px; }
+.danger { background: #b91c1c; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; margin-top: 8px; }
+
+/* ================= PHOTO UPLOAD ================= */
+.photo-button { background: #16a34a; }
+.photo-feed-button { background: #475569; }
+#photoInput { display: none; }
+.photo-status { margin-top: 8px; font-size: 12px; line-height: 1.4; color: #d1fae5; }
+.photo-feed { display: none; position: absolute; z-index: 2000; top: 70px; right: 15px; bottom: 15px; width: min(420px, calc(100vw - 30px)); overflow-y: auto; background: #0f172a; color: white; border-radius: 10px; padding: 14px; box-shadow: 0 5px 20px #0008; }
+.photo-feed.open { display: block; }
+.photo-card { border: 1px solid #334155; border-radius: 8px; padding: 10px; margin: 10px 0; }
+.photo-card img { width: 100%; max-height: 230px; object-fit: contain; background: #020617; border-radius: 6px; }
+.detection-image-wrap { position: relative; width: 100%; background: #020617; border-radius: 6px; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+.detection-image-wrap img { display: block; max-width: 100%; max-height: 360px; width: auto; height: auto; object-fit: contain; margin: 0 auto; }
+.detection-overlay { position: absolute; top: 0; pointer-events: none; overflow: visible; }
+.detection-list { margin-top: 8px; padding: 8px; background: #0b1220; border-radius: 6px; }
+.detection-list ul { margin: 5px 0 0; padding-left: 20px; }
+.detection-list li { font-size: 12px; margin: 4px 0; }
+.photo-card p { font-size: 12px; line-height: 1.5; margin: 6px 0 0; overflow-wrap: anywhere; }
+.photo-feed-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.photo-feed-head button { padding:7px 10px; border:0; border-radius:5px; cursor:pointer; }
+
+
+.ai-result {
+    margin-top: 10px;
+    padding: 10px;
+    background: #172554;
+    border: 1px solid #3b82f6;
+    border-radius: 8px;
+    color: #dbeafe;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<!-- ================= HEADER ================= -->
+
+<div class="header">
+
+    🗺️ College Tracking System
+
+    <span class="header-actions">
+        <button type="button" onclick="toggleVisitorPanel()">🧍 Visitors <span id="visitorCount">0</span></button>
+        <a class="header-link" href="/gate">🛂 Gate</a>
+        <a class="header-link" href="/go">🧭 Navigate</a>
+        <a class="header-link" href="/timeline">📅 Timeline</a>
+        <form method="post" action="/logout"><button>Logout</button></form>
+    </span>
+
+</div>
+
+<div id="visitorPanel" class="visitor-panel">
+    <h3>In the tour now</h3>
+    <div id="visitorList">Nobody is in the tour right now.</div>
+    <h3>Last 30 days</h3>
+    <div id="visitorHistory">Loading...</div>
+    <button type="button" class="danger" onclick="clearVisitorHistory()">Delete history</button>
+</div>
+
+
+<!-- ================= MAP ================= -->
+
+<div id="map"></div>
+
+
+<!-- ================= CONTROL PANEL ================= -->
+
+<div class="control-panel">
+
+    <div class="status-row">
+
+        <span
+            class="status-dot"
+            id="statusDot">
+        </span>
+
+        <span id="trackingStatus">
+            Waiting for GPS
+        </span>
+
+    </div>
+
+
+    <div class="object-id">
+
+        👤 Object #<span id="objectIdDisplay">---</span>
+
+    </div>
+
+
+    <button
+        class="control-button gps-button"
+        onclick="startGPS()">
+
+        📍 Start GPS Tracking
+
+    </button>
+
+
+    <button type="button" class="control-button photo-button" onclick="document.getElementById('photoInput').click()">📷 Take / Upload Photo</button>
+    <button type="button" class="control-button photo-feed-button" id="liveCameraButton" onclick="openLiveCamera()">🎥 Live Camera + YOLO</button>
+    <input id="photoInput" type="file" accept="image/*" capture="environment" onchange="uploadPhoto(this.files[0])">
+    <button type="button" class="control-button photo-feed-button" onclick="togglePhotoFeed()">🖼️ View Uploaded Photos</button>
+    <div class="photo-status" id="photoStatus">Photo upload ready</div>
+
+    <button
+        class="control-button reset-button"
+        onclick="resetBuildingLocations()">
+
+        🔄 Reset Building Locations
+
+    </button>
+
+
+    <div
+        class="gps-info"
+        id="gpsInfo">
+
+        GPS not started
+
+    </div>
+
+</div>
+
+
+<!-- ================= LEGEND ================= -->
+
+<div class="legend">
+
+    <div class="legend-item">
+
+        <span class="legend-dot live-dot"></span>
+
+        My Object
+
+    </div>
+
+    <div class="legend-item">
+
+        <span class="legend-dot other-dot"></span>
+
+        Other Objects
+
+    </div>
+
+    <div class="legend-item">
+
+        <span class="legend-dot detected-dot"></span>
+
+        Detected (YOLO + ARCore) <span id="detCount">0</span>
+        <button type="button" onclick="clearDetections()" style="margin-left:6px;font-size:11px;padding:1px 6px;border-radius:4px;border:0;cursor:pointer">Clear</button>
+        <button type="button" onclick="document.getElementById('csvInput').click()" style="margin-left:4px;font-size:11px;padding:1px 6px;border-radius:4px;border:0;cursor:pointer">Import CSV</button>
+        <input id="csvInput" type="file" accept=".csv,text/csv" style="display:none" onchange="importCsv(this.files[0]); this.value=''">
+        <div id="importStatus" style="font-size:11px;opacity:.8;margin-top:3px"></div>
+
+    </div>
+
+    <div class="legend-item">
+
+        <span class="legend-dot campus-dot"></span>
+
+        Campus Object
+
+    </div>
+
+</div>
+
+
+<div id="photoFeed" class="photo-feed">
+  <div class="photo-feed-head"><h3>Uploaded Campus Photos</h3><button onclick="togglePhotoFeed(false)">Close ✕</button></div>
+  <div id="photoFeedContent">Loading photos...</div>
+</div>
+
+<script>
+
+
+/* ================================================= */
+/* AUTOMATIC ANONYMOUS OBJECT ID */
+/* ================================================= */
+
+function generateObjectId() {
+
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    const letter =
+        letters[Math.floor(Math.random() * letters.length)];
+
+    const number =
+        Math.floor(10 + Math.random() * 90);
+
+    return letter + number;
+
+}
+
+
+let objectId =
+    localStorage.getItem("anonymousObjectId");
+
+
+if (!objectId) {
+
+    objectId = generateObjectId();
+
+    localStorage.setItem(
+        "anonymousObjectId",
+        objectId
+    );
+
+}
+
+
+document.getElementById(
+    "objectIdDisplay"
+).innerText = objectId;
+
+
+/* ================================================= */
+/* MAP */
+/* ================================================= */
+
+const campusCenter = [
+
+    13.12610,
+
+    77.80950
+
+];
+
+
+const map = L.map(
+
+    "map",
+
+    {
+
+        zoomControl: true,
+
+        attributionControl: true
+
+    }
+
+).setView(
+
+    campusCenter,
+
+    18
+
+);
+
+
+/* ================================================= */
+/* SATELLITE */
+/* ================================================= */
+
+const satelliteLayer = L.tileLayer(
+
+    "https://server.arcgisonline.com/ArcGIS/rest/services/" +
+    "World_Imagery/MapServer/tile/{z}/{y}/{x}",
+
+    {
+
+        maxZoom: 20,
+
+        attribution: "Tiles © Esri"
+
+    }
+
+);
+
+
+satelliteLayer.addTo(map);
+
+/* ================================================= */
+/* GPS ICON */
+/* ================================================= */
+
+const gpsIcon = L.divIcon({
+
+    className: "",
+
+    html:
+        '<div class="gps-marker"></div>',
+
+    iconSize: [20,20],
+
+    iconAnchor: [10,10]
+
+});
+
+
+/* ================================================= */
+/* OTHER OBJECT ICON */
+/* ================================================= */
+
+const otherObjectIcon = L.divIcon({
+
+    className: "",
+
+    html:
+        '<div class="object-marker"></div>',
+
+    iconSize: [18,18],
+
+    iconAnchor: [9,9]
+
+});
+
+
+/* ================================================= */
+/* GPS VARIABLES */
+/* ================================================= */
+
+let movingMarker = null;
+
+let trailCoordinates = [];
+
+let gpsWatchId = null;
+
+
+/* ================================================= */
+/* MULTI OBJECT MARKERS */
+/* ================================================= */
+
+const objectMarkers = {};
+
+const objectTrails = {};
+
+
+/* ================================================= */
+/* GPS ACCURACY FILTER */
+/* ================================================= */
+
+const MAX_GPS_ACCURACY = 20;
+
+
+/* ================================================= */
+/* SMOOTHING */
+/* ================================================= */
+
+let smoothingBuffer = [];
+
+const SMOOTHING_POINTS = 5;
+
+
+/* ================================================= */
+/* GPS TRAIL - MY OBJECT */
+/* ================================================= */
+
+const trailLine = L.polyline(
+
+    [],
+
+    {
+
+        color: "#00ff88",
+
+        weight: 5,
+
+        opacity: 0.85,
+
+        lineCap: "round",
+
+        lineJoin: "round"
+
+    }
+
+).addTo(map);
+
+
+/* ================================================= */
+/* BUILDING DATA */
+/* ================================================= */
+
+const buildingData = [
+
+    {
+        id: "academic",
+
+        name: "Main Academic Building",
+
+        photo: "photos/academic.jpeg",
+
+        radius: 38
+    },
+
+    {
+        id: "cafeteria",
+
+        name: "Cafeteria",
+
+        photo: "",
+
+        radius: 25
+    },
+
+    {
+        id: "dining",
+
+        name: "Dining Hall",
+
+        photo: "",
+
+        radius: 22
+    },
+
+    {
+        id: "girls",
+
+        name: "Girls Hostel",
+
+        photo: "",
+
+        radius: 25
+    },
+
+    {
+        id: "boysB",
+
+        name: "Boys Hostel – Block B",
+
+        photo: "",
+
+        radius: 28
+    },
+
+    {
+        id: "boysA",
+
+        name: "Boys Hostel – Block A",
+
+        photo: "",
+
+        radius: 25
+    }
+
+];
+
+
+/* ================================================= */
+/* LOAD SAVED POSITIONS */
+/* ================================================= */
+
+function getSavedPositions() {
+
+    const saved =
+        localStorage.getItem(
+            "campusBuildingPositions"
+        );
+
+    if (!saved) {
+
+        return null;
+
+    }
+
+    try {
+
+        return JSON.parse(saved);
+
+    }
+
+    catch (error) {
+
+        return null;
+
+    }
+
+}
+
+
+/* ================================================= */
+/* BUILDING OUTLINES */
+/* ================================================= */
+
+/* Roof outlines from OpenStreetMap, same as campus_routes.json: [south-west, north-east] */
+
+const buildingBoxes = {
+
+    academic: [[13.1268682, 77.8101691], [13.1274133, 77.8107098]],
+
+    cafeteria: [[13.126089, 77.8095612], [13.1262045, 77.8097376]],
+
+    dining: [[13.1260386, 77.8092104], [13.1262169, 77.8094244]],
+
+    girls: [[13.12653, 77.808875], [13.1266775, 77.8094296]],
+
+    boysB: [[13.1256819, 77.8087916], [13.1258646, 77.8094296]],
+
+    boysA: [[13.1259655, 77.808463], [13.1265961, 77.8086177]]
+
+};
+
+
+/* ================================================= */
+/* GET BUILDING POSITION */
+/* ================================================= */
+
+function getPosition(building) {
+
+    const saved =
+        getSavedPositions();
+
+    if (
+        saved &&
+        saved[building.id]
+    ) {
+
+        return saved[building.id];
+
+    }
+
+    return null;
+
+}
+
+
+/* ================================================= */
+/* POPUP CONTENT */
+/* ================================================= */
+
+function createPopup(building) {
+
+    let content = `
+
+        <div class="object-popup">
+
+            <h3>
+                ${building.name}
+            </h3>
+
+    `;
+
+
+    if (building.photo) {
+
+        content += `
+
+            <img
+                src="${building.photo}"
+                alt="${building.name}"
+            >
+
+        `;
+
+    }
+
+    else {
+
+        content += `
+
+            <p>
+                📷 Photo will be added
+            </p>
+
+        `;
+
+    }
+
+
+    content += `
+
+            <p>
+                Campus Object
+            </p>
+
+        </div>
+
+    `;
+
+
+    return content;
+
+}
+
+
+/* ================================================= */
+/* CREATE BUILDING ZONES */
+/* ================================================= */
+
+function createBuildingZones() {
+
+    buildingData.forEach(
+
+        building => {
+
+            const position =
+                getPosition(building);
+
+
+            const style = {
+                className: "building-zone",
+                fillColor: "transparent",
+                fillOpacity: 0,
+                color: "transparent",
+                opacity: 0,
+                interactive: true
+            };
+
+            // A position calibrated earlier in this browser still wins.
+            const zone = (position
+                ? L.circle(position, { ...style, radius: building.radius })
+                : L.rectangle(buildingBoxes[building.id], style)
+            ).addTo(map);
+
+
+            zone.bindPopup(
+
+                createPopup(building)
+
+            );
+
+
+            building.zone = zone;
+
+        }
+
+    );
+
+}
+
+
+createBuildingZones();
+
+
+/* ================================================= */
+/* RESET BUILDING LOCATIONS */
+/* ================================================= */
+
+function resetBuildingLocations() {
+
+    const confirmed = confirm(
+
+        "Reset calibrated building locations?"
+
+    );
+
+
+    if (!confirmed) {
+
+        return;
+
+    }
+
+
+    localStorage.removeItem(
+
+        "campusBuildingPositions"
+
+    );
+
+
+    location.reload();
+
+}
+
+
+/* ================================================= */
+/* SHOW MY GPS POSITION */
+/* ================================================= */
+
+function showGPSPosition(
+
+    latitude,
+
+    longitude,
+
+    accuracy
+
+) {
+
+
+    /* ============================================= */
+    /* ACCURACY FILTER */
+    /* ============================================= */
+
+    if (accuracy > MAX_GPS_ACCURACY) {
+
+        document.getElementById(
+            "trackingStatus"
+        ).innerText =
+            "Low GPS Accuracy - Reading Ignored";
+
+
+        document.getElementById(
+            "gpsInfo"
+        ).innerHTML =
+
+            "Accuracy: " +
+            Math.round(accuracy) +
+            " m<br>Reading ignored";
+
+
+        document.getElementById(
+            "statusDot"
+        ).style.background = "#ffaa00";
+
+
+        return;
+
+    }
+
+
+    /* ============================================= */
+    /* SMOOTHING BUFFER */
+    /* ============================================= */
+
+    smoothingBuffer.push({
+
+        latitude:
+            latitude,
+
+        longitude:
+            longitude
+
+    });
+
+
+    if (
+        smoothingBuffer.length >
+        SMOOTHING_POINTS
+    ) {
+
+        smoothingBuffer.shift();
+
+    }
+
+
+    let totalLatitude = 0;
+
+    let totalLongitude = 0;
+
+
+    smoothingBuffer.forEach(
+
+        point => {
+
+            totalLatitude +=
+                point.latitude;
+
+            totalLongitude +=
+                point.longitude;
+
+        }
+
+    );
+
+
+    const smoothedLatitude =
+        totalLatitude /
+        smoothingBuffer.length;
+
+
+    const smoothedLongitude =
+        totalLongitude /
+        smoothingBuffer.length;
+
+
+    latitude =
+        smoothedLatitude;
+
+    longitude =
+        smoothedLongitude;
+
+
+    const gpsPosition = [
+
+        latitude,
+
+        longitude
+
+    ];
+
+
+    /* ============================================= */
+    /* GPS MARKER */
+    /* ============================================= */
+
+    if (!movingMarker) {
+
+        movingMarker =
+
+            L.marker(
+
+                gpsPosition,
+
+                {
+
+                    icon:
+                        gpsIcon,
+
+                    zIndexOffset:
+                        1000
+
+                }
+
+            ).addTo(map);
+
+
+        movingMarker.bindPopup(
+
+            "Object #" +
+            objectId
+
+        );
+
+    }
+
+    else {
+
+        movingMarker.setLatLng(
+            gpsPosition
+        );
+
+    }
+
+
+    /* ============================================= */
+    /* TRAIL */
+    /* ============================================= */
+
+    trailCoordinates.push(
+
+        gpsPosition
+
+    );
+
+
+    trailLine.setLatLngs(
+
+        trailCoordinates
+
+    );
+
+
+    /* ============================================= */
+    /* STATUS */
+    /* ============================================= */
+
+    document.getElementById(
+        "trackingStatus"
+    ).innerText =
+        "GPS Tracking Active";
+
+
+    document.getElementById(
+        "statusDot"
+    ).style.background =
+        "#00ff88";
+
+
+    document.getElementById(
+        "gpsInfo"
+    ).innerHTML =
+
+        "Object: #" +
+        objectId +
+        "<br>" +
+
+        "Accuracy: " +
+        Math.round(accuracy) +
+        " m<br>" +
+
+        "Latitude: " +
+        latitude.toFixed(6) +
+        "<br>" +
+
+        "Longitude: " +
+        longitude.toFixed(6);
+
+}
+
+
+/* ================================================= */
+/* SEND LOCATION TO SERVER */
+/* ================================================= */
+
+async function sendLocationToServer(
+
+    latitude,
+
+    longitude,
+
+    accuracy
+
+) {
+
+    try {
+
+        const response =
+
+            await fetch(
+
+                "/update-location",
+
+                {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type":
+                            "application/json"
+
+                    },
+
+                    body: JSON.stringify({
+
+                        object_id:
+                            objectId,
+
+                        latitude:
+                            latitude,
+
+                        longitude:
+                            longitude,
+
+                        accuracy:
+                            accuracy
+
+                    })
+
+                }
+
+            );
+
+
+        if (!response.ok) {
+
+            console.log(
+                "Server update failed"
+            );
+
+            return;
+
+        }
+
+
+        console.log(
+
+            "GPS sent:",
+            objectId,
+            latitude,
+            longitude,
+            accuracy
+
+        );
+
+    }
+
+    catch (error) {
+
+        console.log(
+            "Server connection error:",
+            error
+        );
+
+    }
+
+}
+
+
+/* ================================================= */
+/* START GPS */
+/* ================================================= */
+
+function startGPS() {
+
+    if (
+        !navigator.geolocation
+    ) {
+
+        alert(
+            "GPS is not supported by this browser."
+        );
+
+        return;
+
+    }
+
+
+    if (gpsWatchId !== null) {
+
+        return;
+
+    }
+
+
+    document.getElementById(
+        "trackingStatus"
+    ).innerText =
+        "Starting GPS...";
+
+
+    document.getElementById(
+        "statusDot"
+    ).style.background =
+        "#ffaa00";
+
+
+    gpsWatchId =
+
+        navigator.geolocation.watchPosition(
+
+            position => {
+
+                const latitude =
+                    position.coords.latitude;
+
+
+                const longitude =
+                    position.coords.longitude;
+
+
+                const accuracy =
+                    position.coords.accuracy;
+
+
+                console.log(
+
+                    "RAW GPS:",
+                    latitude,
+                    longitude,
+                    accuracy
+
+                );
+
+
+                /* ================================= */
+                /* ACCURACY CHECK BEFORE SEND */
+                /* ================================= */
+
+                if (
+                    accuracy >
+                    MAX_GPS_ACCURACY
+                ) {
+
+                    showGPSPosition(
+
+                        latitude,
+                        longitude,
+                        accuracy
+
+                    );
+
+                    return;
+
+                }
+
+
+                /* ================================= */
+                /* SHOW POSITION */
+                /* ================================= */
+
+                showGPSPosition(
+
+                    latitude,
+                    longitude,
+                    accuracy
+
+                );
+
+
+                /* ================================= */
+                /* SEND TO CLOUD */
+                /* ================================= */
+
+                sendLocationToServer(
+
+                    latitude,
+                    longitude,
+                    accuracy
+
+                );
+
+            },
+
+
+            error => {
+
+                console.log(
+                    "GPS ERROR:",
+                    error
+                );
+
+
+                document.getElementById(
+                    "trackingStatus"
+                ).innerText =
+                    "GPS Error";
+
+
+                document.getElementById(
+                    "statusDot"
+                ).style.background =
+                    "#ff3333";
+
+
+                document.getElementById(
+                    "gpsInfo"
+                ).innerHTML =
+
+                    "Unable to obtain GPS location.";
+
+            },
+
+
+            {
+
+                enableHighAccuracy:
+                    true,
+
+                maximumAge:
+                    2000,
+
+                timeout:
+                    10000
+
+            }
+
+        );
+
+}
+
+
+/* ================================================= */
+/* CREATE OTHER OBJECT MARKER */
+/* ================================================= */
+
+function updateObjectMarker(
+
+    object
+
+) {
+
+
+    const id =
+        object.object_id;
+
+
+    if (
+        id === objectId
+    ) {
+
+        return;
+
+    }
+
+
+    if (
+        object.latitude === null ||
+        object.longitude === null
+    ) {
+
+        return;
+
+    }
+
+
+    const position = [
+
+        object.latitude,
+
+        object.longitude
+
+    ];
+
+
+    /* ============================================= */
+    /* CREATE MARKER */
+    /* ============================================= */
+
+    if (!objectMarkers[id]) {
+
+        objectMarkers[id] =
+
+            L.marker(
+
+                position,
+
+                {
+
+                    icon:
+                        otherObjectIcon,
+
+                    zIndexOffset:
+                        900
+
+                }
+
+            ).addTo(map);
+
+
+        objectMarkers[id].bindPopup(
+
+            `
+
+            <div class="object-popup">
+
+                <h3>
+                    Anonymous Object
+                </h3>
+
+                <p>
+                    Object #${detEscape(id)}
+                </p>
+
+                <p>
+                    Accuracy:
+                    ${Math.round(object.accuracy || 0)} m
+                </p>
+
+            </div>
+
+            `
+
+        );
+
+
+        objectTrails[id] = [];
+
+    }
+
+    else {
+
+        objectMarkers[id].setLatLng(
+
+            position
+
+        );
+
+    }
+
+
+    /* ============================================= */
+    /* OTHER OBJECT TRAIL */
+    /* ============================================= */
+
+    objectTrails[id].push(
+
+        position
+
+    );
+
+
+    if (
+        objectTrails[id].length >
+        100
+    ) {
+
+        objectTrails[id].shift();
+
+    }
+
+
+    if (
+        !objectTrails[id + "_line"]
+    ) {
+
+        objectTrails[id + "_line"] =
+
+            L.polyline(
+
+                objectTrails[id],
+
+                {
+
+                    color:
+                        "#ff7a00",
+
+                    weight:
+                        3,
+
+                    opacity:
+                        0.65,
+
+                    lineCap:
+                        "round",
+
+                    lineJoin:
+                        "round"
+
+                }
+
+            ).addTo(map);
+
+    }
+
+    else {
+
+        objectTrails[id + "_line"].setLatLngs(
+
+            objectTrails[id]
+
+        );
+
+    }
+
+}
+
+
+/* ================================================= */
+/* RECEIVE ALL OBJECTS FROM SERVER */
+/* ================================================= */
+
+async function receiveAllObjects() {
+
+    try {
+
+        const response =
+
+            await fetch(
+
+                "/locations?time=" +
+                Date.now(),
+
+                {
+
+                    cache:
+                        "no-store"
+
+                }
+
+            );
+
+
+        if (!response.ok) {
+
+            return;
+
+        }
+
+
+        const data =
+            await response.json();
+
+
+        Object.keys(data).forEach(
+
+            id => {
+
+                updateObjectMarker(
+
+                    data[id]
+
+                );
+
+            }
+
+        );
+
+
+    }
+
+    catch (error) {
+
+        console.log(
+
+            "Object update error:",
+            error
+
+        );
+
+    }
+
+}
+
+
+/* ================================================= */
+/* POLL SERVER */
+/* ================================================= */
+
+setInterval(
+
+    receiveAllObjects,
+
+    1000
+
+);
+
+
+/* ================================================= */
+/* INITIAL OBJECT LOAD */
+/* ================================================= */
+
+receiveAllObjects();
+
+
+</script>
+
+<script>
+/* ================= PHOTO UPLOAD AND SHARED FEED ================= */
+let lastKnownGPS = null;
+const originalShowGPSPosition = showGPSPosition;
+showGPSPosition = function(latitude, longitude, accuracy) {
+    lastKnownGPS = { latitude, longitude, accuracy };
+    originalShowGPSPosition(latitude, longitude, accuracy);
+};
+
+async function uploadPhoto(file) {
+    if (!file) return;
+    const status = document.getElementById('photoStatus');
+    if (!file.type || !file.type.startsWith('image/')) {
+        status.textContent = 'Please choose an image file.';
+        document.getElementById('photoInput').value = '';
+        return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+        status.textContent = 'Photo is too large. Choose an image under 12 MB.';
+        document.getElementById('photoInput').value = '';
+        return;
+    }
+    status.textContent = 'Getting GPS location...';
+    const sendUpload = async (coords) => {
+        status.textContent = 'Uploading photo to server...';
+        const form = new FormData();
+        form.append('photo', file);
+        form.append('object_id', objectId);
+        if (coords) {
+            form.append('latitude', coords.latitude);
+            form.append('longitude', coords.longitude);
+            form.append('accuracy', coords.accuracy ?? '');
+        }
+        try {
+            const response = await fetch('/upload-photo', { method: 'POST', body: form });
+            const raw = await response.text();
+            let result;
+            try { result = JSON.parse(raw); } catch { throw new Error(`Server returned HTTP ${response.status}, not JSON. Check that the updated app.py is running.`); }
+            if (!response.ok) throw new Error(result.error || `Upload failed (HTTP ${response.status})`);
+            
+            status.textContent = '✅ Photo uploaded. Running YOLO and Gemini...';
+            document.getElementById('photoInput').value = '';
+            togglePhotoFeed(true);
+            await loadPhotoFeed();
+
+            // Poll the shared feed while the background YOLO/Gemini job completes.
+            const photoId = result.photo.id;
+            for (let attempt = 0; attempt < 60; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                await loadPhotoFeed();
+                const feedResponse = await fetch('/photos-feed?time=' + Date.now(), { cache: 'no-store' });
+                if (feedResponse.ok) {
+                    const feed = await feedResponse.json();
+                    const saved = feed.find(item => item.id === photoId);
+                    if (saved && saved.ai_status && saved.ai_status !== 'processing' && saved.ai_status !== 'gemini_processing') {
+                        status.textContent = saved.gemini_available
+                            ? '✅ YOLO detection and Gemini briefing complete!'
+                            : '⚠️ YOLO results ready; Gemini briefing unavailable or not configured.';
+                        return;
+                    }
+                }
+            }
+            status.textContent = 'Photo saved. AI is taking longer than expected; check the photo feed shortly.';
+
+        } catch (error) {
+            status.textContent = '❌ Upload failed: ' + error.message;
+        }
+    };
+    if (!navigator.geolocation) {
+        await sendUpload(lastKnownGPS);
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        p => sendUpload({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy }),
+        () => sendUpload(lastKnownGPS),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+    );
+}
+
+function togglePhotoFeed(force) {
+    const panel = document.getElementById('photoFeed');
+    const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
+    panel.classList.toggle('open', open);
+    if (open) loadPhotoFeed();
+}
+
+function sizeDetectionOverlay(img) {
+    const wrapper = img.closest('.detection-image-wrap');
+    const svg = wrapper ? wrapper.querySelector('.detection-overlay') : null;
+    if (!svg || !img.naturalWidth || !img.naturalHeight) return;
+
+    const ratio = img.naturalWidth / img.naturalHeight;
+    const wrapperWidth = wrapper.clientWidth;
+    const maxHeight = 360;
+    let imageWidth = wrapperWidth;
+    let imageHeight = imageWidth / ratio;
+    if (imageHeight > maxHeight) {
+        imageHeight = maxHeight;
+        imageWidth = imageHeight * ratio;
+    }
+
+    img.style.width = `${imageWidth}px`;
+    img.style.height = `${imageHeight}px`;
+    img.style.maxWidth = '100%';
+    img.style.maxHeight = `${maxHeight}px`;
+
+    svg.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`);
+    svg.style.width = `${imageWidth}px`;
+    svg.style.height = `${imageHeight}px`;
+    svg.style.left = `${(wrapperWidth - imageWidth) / 2}px`;
+}
+
+async function loadPhotoFeed() {
+    const container = document.getElementById('photoFeedContent');
+    try {
+        const response = await fetch('/photos-feed?time=' + Date.now(), { cache: 'no-store' });
+        const raw = await response.text();
+        let photos;
+        try { photos = JSON.parse(raw); } catch { throw new Error(`Server returned HTTP ${response.status}, not JSON`); }
+        if (!response.ok) throw new Error(`Could not load photo feed (HTTP ${response.status})`);
+        if (!photos.length) {
+            container.innerHTML = '<p>No photos uploaded yet.</p>';
+            return;
+        }
+        container.innerHTML = photos.map(p => {
+            const coords = p.latitude != null && p.longitude != null
+                ? `${Number(p.latitude).toFixed(6)}, ${Number(p.longitude).toFixed(6)}`
+                : 'GPS location unavailable';
+            const date = p.uploaded_at ? new Date(p.uploaded_at).toLocaleString() : 'Time unavailable';
+            const title = `Object #${p.object_id || 'unknown'}`;
+            const escapeHtml = value => String(value ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+            const safeResult = p.ai_result ? escapeHtml(p.ai_result) : (p.ai_status === 'processing' ? 'YOLO and Gemini analysis in progress…' : 'AI results pending.');
+            const detections = Array.isArray(p.detections) ? p.detections : [];
+            const boxesSvg = detections.map(d => {
+                if (!Array.isArray(d.box) || d.box.length !== 4) return '';
+                const [x1, y1, x2, y2] = d.box.map(Number);
+                if (![x1, y1, x2, y2].every(Number.isFinite)) return '';
+                const width = Math.max(0, x2 - x1);
+                const height = Math.max(0, y2 - y1);
+                const confidence = (Number(d.confidence) * 100).toFixed(1);
+                const label = `${escapeHtml(d.label)} ${confidence}%`;
+                return `<g>
+                    <rect x="${x1}" y="${y1}" width="${width}" height="${height}"
+                          fill="none" stroke="#22c55e" stroke-width="4" vector-effect="non-scaling-stroke"/>
+                    <text x="${Math.max(2, x1)}" y="${Math.max(18, y1 - 5)}"
+                          fill="#ffffff" stroke="#052e16" stroke-width="3" paint-order="stroke"
+                          font-size="18" font-weight="bold">${label}</text>
+                </g>`;
+            }).join('');
+            const detectionList = detections.length
+                ? `<div class="detection-list"><b>Detected objects (${detections.length})</b><ul>${
+                    detections.map(d => `<li>${escapeHtml(d.label)} — ${(Number(d.confidence) * 100).toFixed(1)}% confidence</li>`).join('')
+                  }</ul></div>`
+                : '<div class="detection-list">No objects detected.</div>';
+            return `<div class="photo-card">
+                <div class="detection-image-wrap">
+                    <img src="${p.url}" alt="Uploaded campus photo" loading="lazy"
+                         onload="sizeDetectionOverlay(this)">
+                    <svg class="detection-overlay" aria-label="YOLO bounding boxes"
+                         viewBox="0 0 100 100" preserveAspectRatio="none">${boxesSvg}</svg>
+                </div>
+                <p><b>${title}</b></p>
+                <p>📍 ${coords}</p>
+                <p>🕒 ${date}</p>
+                ${detectionList}
+                <p><b>AI status:</b> ${escapeHtml(p.ai_status || 'pending')}</p>
+                <div class="ai-result">${safeResult}</div>
+            </div>`;
+
+        }).join('');
+    } catch (error) {
+        container.textContent = 'Could not load photos: ' + error.message;
+    }
+}
+
+</script>
+
+
+<!-- Live camera add-on; existing map/photo features remain unchanged. -->
+<div id="liveCameraModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);overflow:auto;padding:16px;color:#fff">
+  <div style="max-width:900px;margin:12px auto;background:#111827;border:1px solid #374151;border-radius:14px;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <h2 style="margin:0;font-size:20px">Live Camera + YOLO</h2>
+      <button type="button" class="control-button" onclick="closeLiveCamera()">✕ Close</button>
+    </div>
+    <p style="font-size:13px;color:#d1d5db">YOLO + Depth Anything run locally on your laptop. X/Y are image pixels; depth score is relative, NOT metres.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+      <label for="liveCameraSelect">Camera:</label>
+      <select id="liveCameraSelect" style="padding:8px;border-radius:6px">
+        <option value="environment">Back camera</option>
+        <option value="user">Front camera</option>
+      </select>
+      <button id="liveStartButton" type="button" class="control-button" onclick="startLiveCamera()">▶ Start camera</button>
+      <button type="button" class="control-button" onclick="stopLiveCamera()">■ Stop</button>
+    </div>
+    <div id="liveCameraStatus" style="padding:8px 0;color:#a7f3d0">Camera stopped</div>
+    <div id="liveVideoWrap" style="position:relative;width:100%;max-width:800px;margin:auto;background:#000;border-radius:8px;overflow:hidden">
+      <video id="liveVideo" autoplay playsinline muted style="display:block;width:100%;height:auto;max-height:65vh;object-fit:contain"></video>
+      <canvas id="liveOverlay" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+    </div>
+    <div id="liveDetections" style="font:13px/1.5 monospace;white-space:pre-wrap;margin-top:12px;color:#e5e7eb">No live detections yet.</div>
+  </div>
+</div>
+<script>
+let liveCameraStream = null;
+let liveCameraTimer = null;
+let liveCameraBusy = false;
+let liveLastDetections = [];
+let liveNaturalWidth = 0;
+let liveNaturalHeight = 0;
+
+function openLiveCamera() {
+  document.getElementById('liveCameraModal').style.display = 'block';
+  document.getElementById('liveCameraStatus').textContent = 'Ready. Press Start camera.';
+}
+function closeLiveCamera() {
+  stopLiveCamera();
+  document.getElementById('liveCameraModal').style.display = 'none';
+}
+async function startLiveCamera() {
+  const status = document.getElementById('liveCameraStatus');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    status.textContent = 'Camera API unavailable. Laptop: use localhost. Phone over Wi-Fi requires HTTPS.';
+    return;
+  }
+  stopLiveCamera();
+  try {
+    const facing = document.getElementById('liveCameraSelect').value;
+    liveCameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } }
+    });
+    const video = document.getElementById('liveVideo');
+    video.srcObject = liveCameraStream;
+    await video.play();
+    status.textContent = 'Camera on. Sending frames to local YOLO…';
+    liveCameraTimer = setInterval(sendLiveFrame, 900);
+  } catch (err) {
+    status.textContent = 'Could not open camera: ' + err.name + '. Allow camera permission and retry. Phone camera over Wi-Fi requires HTTPS.';
+  }
+}
+function stopLiveCamera() {
+  if (liveCameraTimer) clearInterval(liveCameraTimer);
+  liveCameraTimer = null;
+  liveCameraBusy = false;
+  if (liveCameraStream) liveCameraStream.getTracks().forEach(t => t.stop());
+  liveCameraStream = null;
+  const video = document.getElementById('liveVideo');
+  if (video) video.srcObject = null;
+  const status = document.getElementById('liveCameraStatus');
+  if (status) status.textContent = 'Camera stopped.';
+}
+async function sendLiveFrame() {
+  if (liveCameraBusy || !liveCameraStream) return;
+  const video = document.getElementById('liveVideo');
+  if (!video || video.readyState < 2 || !video.videoWidth) return;
+  liveCameraBusy = true;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    liveNaturalWidth = canvas.width;
+    liveNaturalHeight = canvas.height;
+    const image = canvas.toDataURL('image/jpeg', 0.72);
+    const response = await fetch('/live-detect', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({image})
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'HTTP ' + response.status);
+    liveLastDetections = result.detections || [];
+    drawLiveBoxes();
+    const lines = liveLastDetections.map((d, i) => {
+      const c = d.center || [0,0];
+      const depthText = (typeof d.relative_depth_score === 'number') ? ` | relative depth score ${d.relative_depth_score}/100 (not metres)` : ' | depth unavailable';
+      return `${i+1}. ${d.label} | confidence ${(d.confidence*100).toFixed(1)}% | centre X=${c[0]}, Y=${c[1]} px${depthText}`;
+    });
+    document.getElementById('liveDetections').textContent =
+      (lines.length ? lines.join('\n') : 'No objects detected in this frame.') +
+      '\n\nDepth scores are relative model outputs, not metres.';
+    document.getElementById('liveCameraStatus').textContent =
+      `YOLO + depth • ${liveLastDetections.length} object(s) • frame ${result.width}×${result.height} • ${result.depth_status || 'depth status unknown'}`;
+  } catch (err) {
+    document.getElementById('liveCameraStatus').textContent = 'Detection request failed: ' + err.message;
+  } finally {
+    liveCameraBusy = false;
+  }
+}
+function drawLiveBoxes() {
+  const video = document.getElementById('liveVideo');
+  const overlay = document.getElementById('liveOverlay');
+  if (!video || !overlay || !liveNaturalWidth || !liveNaturalHeight) return;
+  const rect = video.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  overlay.width = Math.max(1, Math.round(rect.width * dpr));
+  overlay.height = Math.max(1, Math.round(rect.height * dpr));
+  const ctx = overlay.getContext('2d');
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  ctx.scale(dpr, dpr);
+  const scale = Math.min(rect.width / liveNaturalWidth, rect.height / liveNaturalHeight);
+  const shownW = liveNaturalWidth * scale, shownH = liveNaturalHeight * scale;
+  const offsetX = (rect.width - shownW) / 2, offsetY = (rect.height - shownH) / 2;
+  ctx.lineWidth = 2; ctx.font = '14px Arial';
+  liveLastDetections.forEach(d => {
+    const [x1,y1,x2,y2] = d.box;
+    const x = offsetX + x1*scale, y = offsetY + y1*scale;
+    const w = (x2-x1)*scale, h = (y2-y1)*scale;
+    ctx.strokeStyle = '#22c55e'; ctx.strokeRect(x,y,w,h);
+    const label = `${d.label} ${(d.confidence*100).toFixed(0)}%`;
+    const tw = ctx.measureText(label).width + 8;
+    ctx.fillStyle = '#16a34a'; ctx.fillRect(x, Math.max(0,y-21), tw, 21);
+    ctx.fillStyle = '#fff'; ctx.fillText(label, x+4, Math.max(14,y-6));
+  });
+}
+window.addEventListener('resize', drawLiveBoxes);
+</script>
+
+<script>
+/* ================================================= */
+/* ARCORE DETECTIONS (Android app -> /detections)    */
+/* One marker per detected object; dashed line from  */
+/* the camera position to the object.                */
+/* ================================================= */
+
+const DET_POLL_MS = 2000;
+const DET_MAX_AGE_S = 6 * 3600;  // keep objects for 6 h (use "Clear" to start fresh)
+const DET_STALE_S = 120;      // fade markers not seen for 2 min
+
+const detectionLayer = L.layerGroup().addTo(map);
+const detectionRays = L.layerGroup().addTo(map);
+L.control.layers(null, {
+    "Detected objects": detectionLayer,
+    "Camera → object lines": detectionRays
+}, { collapsed: true, position: "topright" }).addTo(map);
+
+const detMarkers = {};   // key -> { marker, ray }
+
+const DET_STYLE = {
+    person:      ["#ef4444", "🧍"],
+    car:         ["#3b82f6", "🚗"],
+    motorcycle:  ["#8b5cf6", "🏍️"],
+    bicycle:     ["#06b6d4", "🚲"],
+    bus:         ["#f59e0b", "🚌"],
+    truck:       ["#f59e0b", "🚚"],
+    bench:       ["#a16207", "🪑"],
+    chair:       ["#a16207", "🪑"],
+    dog:         ["#d946ef", "🐕"],
+    cat:         ["#d946ef", "🐈"],
+    tree:        ["#15803d", "🌳"],
+    dustbin:     ["#0f766e", "🗑️"],
+    "street light": ["#ca8a04", "💡"],
+    bottle:      ["#14b8a6", "🧴"],
+    laptop:      ["#64748b", "💻"],
+    "cell phone":["#64748b", "📱"]
+};
+const DET_DEFAULT = ["#22c55e", "📦"];
+
+function detEscape(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[c]);
+}
+
+function detFmt(v, digits, unit) {
+    return (v === null || v === undefined) ? "—" : Number(v).toFixed(digits) + (unit || "");
+}
+
+function detAgo(s) {
+    if (s < 60) return Math.round(s) + " s ago";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    return Math.round(s / 3600) + " h ago";
+}
+
+// Measured names are free text ("Neem tree near gate"): look for the keyword as a whole word.
+function detStyle(label) {
+    const l = String(label || "").toLowerCase();
+    if (DET_STYLE[l]) return DET_STYLE[l];
+    const k = Object.keys(DET_STYLE).find(k => new RegExp("\\b" + k + "s?\\b").test(l));
+    return k ? DET_STYLE[k] : DET_DEFAULT;
+}
+
+function detIcon(d) {
+    const [color, emoji] = detStyle(d.label);
+    const stale = d.age_s > DET_STALE_S ? " stale" : "";
+    return L.divIcon({
+        className: "",
+        html: `<div class="det-marker${stale}" style="background:${color}">${emoji}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        popupAnchor: [0, -15]
+    });
+}
+
+function detPopup(d) {
+    return `
+        <div class="object-popup det-popup">
+            <h3>${detEscape(d.label)}</h3>
+            <table>
+                <tr><td>Confidence</td><td>${detFmt(d.confidence * 100, 0, "%")}</td></tr>
+                <tr><td>Distance from camera</td><td>${detFmt(d.distance_m, 2, " m")}${d.depth_source === "size" ? " (size estimate)" : d.depth_source === "manual" ? " (measure mode)" : d.depth_source === "ground" ? " (ground plane)" : ""}</td></tr>
+                <tr><td>Lat, Lon</td><td>${detFmt(d.latitude, 6)}, ${detFmt(d.longitude, 6)}</td></tr>
+                ${d.height_m != null ? `<tr><td>Size (height × width)</td><td>${detFmt(d.height_m, 2)} ± ${detFmt(d.height_sigma_m, 2)} × ${detFmt(d.width_m, 2, " m")}${d.height_method ? " (" + d.height_method + ")" : ""}</td></tr>` : ""}
+                <tr><td>Position uncertainty</td><td><b>±${detFmt(d.uncertainty_m, 1, " m")}</b></td></tr>
+                <tr><td>Camera accuracy</td><td>±${detFmt(d.horizontal_accuracy_m, 1, " m")}, yaw ±${detFmt(d.yaw_accuracy_deg, 1, "°")}</td></tr>
+                <tr><td>Seen</td><td>${d.sightings}× · ${detAgo(d.age_s)}</td></tr>
+                <tr><td>Merged tracks</td><td>${d.merged_tracks || 1}</td></tr>
+                <tr><td>Source</td><td>${d.source === "csv" ? "CSV import" : "Live"}</td></tr>
+            </table>
+            <button type="button" class="danger" data-key="${detEscape(d.key)}" onclick="deleteDetection(this.dataset.key)">Delete this object</button>
+        </div>`;
+}
+
+async function receiveDetections() {
+    try {
+        const response = await fetch(
+            "/detections-feed?max_age=" + DET_MAX_AGE_S + "&time=" + Date.now(),
+            { cache: "no-store" }
+        );
+        if (!response.ok) return;
+        const items = await response.json();
+        const seen = new Set();
+
+        items.forEach(d => {
+            seen.add(d.key);
+            const pos = [d.latitude, d.longitude];
+            let entry = detMarkers[d.key];
+            if (!entry) {
+                entry = detMarkers[d.key] = {
+                    marker: L.marker(pos, { zIndexOffset: 800 }).addTo(detectionLayer),
+                    ray: null,
+                    circle: null
+                };
+            } else {
+                entry.marker.setLatLng(pos);
+            }
+            entry.marker.setIcon(detIcon(d));
+            // Uncertainty circle: "the object is probably somewhere inside this".
+            if (d.uncertainty_m) {
+                const color = detStyle(d.label)[0];
+                if (!entry.circle) {
+                    entry.circle = L.circle(pos, {
+                        radius: d.uncertainty_m, color: color, weight: 1,
+                        opacity: 0.6, fillOpacity: 0.12, interactive: false
+                    }).addTo(detectionLayer);
+                } else {
+                    entry.circle.setLatLng(pos);
+                    entry.circle.setRadius(d.uncertainty_m);
+                }
+            }
+            // Do not rebuild an open popup (it would flicker); refresh it in place.
+            if (entry.marker.isPopupOpen()) entry.marker.setPopupContent(detPopup(d));
+            else entry.marker.bindPopup(detPopup(d));
+
+            if (d.camera_latitude != null && d.camera_longitude != null) {
+                const line = [[d.camera_latitude, d.camera_longitude], pos];
+                if (!entry.ray) {
+                    entry.ray = L.polyline(line, {
+                        color: "#22c55e", weight: 2, opacity: 0.7, dashArray: "4 6"
+                    }).addTo(detectionRays);
+                } else {
+                    entry.ray.setLatLngs(line);
+                }
+            }
+        });
+
+        // Remove objects the server no longer returns (too old / cleared).
+        Object.keys(detMarkers).forEach(key => {
+            if (!seen.has(key)) {
+                detectionLayer.removeLayer(detMarkers[key].marker);
+                if (detMarkers[key].circle) detectionLayer.removeLayer(detMarkers[key].circle);
+                if (detMarkers[key].ray) detectionRays.removeLayer(detMarkers[key].ray);
+                delete detMarkers[key];
+            }
+        });
+
+        const counter = document.getElementById("detCount");
+        if (counter) counter.innerText = "(" + items.length + ")";
+    } catch (error) {
+        console.log("Detection update error:", error);
+    }
+}
+
+// Admin login expired -> back to the login page.
+async function detFetchWithToken(url, options) {
+    const response = await fetch(url, options);
+    if (response.status === 401) location.href = "/login";
+    return response;
+}
+
+async function deleteDetection(key) {
+    if (!confirm("Delete this object from the map and the 3D campus?")) return;
+    const r = await detFetchWithToken("/detections/" + encodeURIComponent(key), { method: "DELETE" });
+    if (!r.ok) alert("Could not delete it (HTTP " + r.status + ").");
+    map.closePopup();
+    receiveDetections();
+}
+
+async function importCsv(file) {
+    if (!file) return;
+    const status = document.getElementById("importStatus");
+    status.innerText = "Importing " + file.name + "...";
+    try {
+        const form = new FormData();
+        form.append("file", file);
+        const response = await detFetchWithToken("/import-csv", { method: "POST", body: form });
+        const r = await response.json();
+        if (!response.ok) { status.innerText = "Import failed: " + (r.error || response.status); return; }
+        status.innerText = `Imported ${r.accepted}/${r.rows} rows → ${r.objects_on_map} objects ` +
+            `(skipped: ${r.skipped_warmup} warm-up, ${r.skipped_accuracy} low accuracy, ${r.skipped_duplicate} already on the map)`;
+        await receiveDetections();
+        const pts = Object.values(detMarkers).map(e => e.marker.getLatLng());
+        if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.2));
+    } catch (error) {
+        status.innerText = "Import failed: " + error;
+    }
+}
+
+async function clearDetections() {
+    if (!confirm("Remove live detections from the map? Measured objects (trees etc.) stay.")) return;
+    try {
+        await detFetchWithToken("/detections", { method: "DELETE" });
+        receiveDetections();
+    } catch (error) {
+        console.log("Clear error:", error);
+    }
+}
+
+setInterval(receiveDetections, DET_POLL_MS);
+receiveDetections();
+
+/* ================================================= */
+/* LIVE VISITORS (web campus tour, GPS shared with permission) */
+/* Admin only: this laptop, or after logging in at /login.          */
+/* ================================================= */
+const visitorLayer = L.layerGroup().addTo(map);
+const visitorMarkers = {};
+
+function escapeHtmlV(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function receiveVisitors() {
+    try {
+        const r = await fetch("/visitors?time=" + Date.now(), { cache: "no-store" });
+        if (r.status === 401) { location.href = "/login"; return; }
+        if (!r.ok) return;
+        const list = await r.json();
+        liveGps = list;
+        renderVisitors();
+        const seen = new Set();
+        list.forEach(v => {
+            seen.add(v.id);
+            const pos = [v.latitude, v.longitude];
+            const label = "\u{1F9CD} " + escapeHtmlV(v.name);
+            const popup = "<b>" + label + "</b><br>Accuracy: ±" + Math.round(v.accuracy) +
+                          " m<br>Updated " + Math.round(v.age_s) + " s ago";
+            let m = visitorMarkers[v.id];
+            if (!m) {
+                m = {
+                    dot: L.circleMarker(pos, { radius: 8, color: "#fff", weight: 2, fillColor: "#e53935", fillOpacity: 1 })
+                          .addTo(visitorLayer),
+                    ring: L.circle(pos, { radius: v.accuracy, color: "#e53935", weight: 1, fillOpacity: 0.08 })
+                          .addTo(visitorLayer)
+                };
+                m.dot.bindTooltip(label, { permanent: true, direction: "top", offset: [0, -8] });
+                visitorMarkers[v.id] = m;
+            }
+            m.dot.setLatLng(pos);
+            m.ring.setLatLng(pos).setRadius(Math.max(v.accuracy, 3));
+            m.dot.bindPopup(popup);
+        });
+        Object.keys(visitorMarkers).forEach(id => {
+            if (!seen.has(id)) {
+                visitorLayer.removeLayer(visitorMarkers[id].dot);
+                visitorLayer.removeLayer(visitorMarkers[id].ring);
+                delete visitorMarkers[id];
+            }
+        });
+    } catch (e) {
+        console.log("Visitor update error:", e);
+    }
+}
+
+/* ----- Visitors panel: game position and real GPS of the same visitor in one row ----- */
+let liveGps = [], livePlayers = [], historyItems = [], historyLine = null;
+
+function renderVisitors() {
+    const all = {};
+    livePlayers.forEach(p => { all[p.id] = { id: p.id, name: p.name, player: p }; });
+    liveGps.forEach(g => { (all[g.id] = all[g.id] || { id: g.id, name: g.name }).gps = g; });
+    const rows = Object.values(all);
+    document.getElementById("visitorCount").textContent =
+        rows.filter(v => v.gps || (v.player && v.player.online)).length;
+    document.getElementById("visitorList").innerHTML = rows.length ? rows.map(v => {
+        const game = v.player ? (v.player.online ? "In the game, " + Math.round(v.player.minutes) + " min" : "Left the game") : "Not in the game yet";
+        const gps = v.gps ? "live GPS ±" + Math.round(v.gps.accuracy) + " m" : "GPS not shared";
+        return `<button type="button" class="visitor-row" data-id="${escapeHtmlV(v.id)}" onclick="showVisitor(this.dataset.id)">${escapeHtmlV(v.name)}<small>${game} · ${gps}</small></button>`;
+    }).join("") : "Nobody is in the tour right now.";
+}
+
+function showVisitor(id) {
+    const p = livePlayers.find(x => x.id === id) || liveGps.find(x => x.id === id);
+    if (p) map.setView([p.latitude, p.longitude], 19);
+}
+
+function toggleVisitorPanel() {
+    if (document.getElementById("visitorPanel").classList.toggle("open")) loadVisitorHistory();
+    else if (historyLine) { map.removeLayer(historyLine); historyLine = null; }
+}
+
+async function loadVisitorHistory() {
+    const box = document.getElementById("visitorHistory");
+    const r = await detFetchWithToken("/visitor-history", { cache: "no-store" });
+    if (!r.ok) { box.textContent = "Could not load the history."; return; }
+    historyItems = await r.json();
+    box.innerHTML = historyItems.length ? historyItems.map((v, i) =>
+        `<button type="button" class="visitor-row" onclick="showHistory(${i})">${escapeHtmlV(v.name)}<small>${new Date(v.first_seen * 1000).toLocaleString()} · ${Math.max(1, Math.round((v.last_seen - v.first_seen) / 60))} min</small></button>`
+    ).join("") : "No visits saved yet.";
+}
+
+function showHistory(i) {
+    if (historyLine) map.removeLayer(historyLine);
+    historyLine = L.polyline(historyItems[i].trail, { color: "#facc15", weight: 5 }).addTo(map);
+    map.fitBounds(historyLine.getBounds().pad(0.3), { maxZoom: 19 });
+}
+
+async function clearVisitorHistory() {
+    if (!confirm("Delete the saved visit history of everyone?")) return;
+    await detFetchWithToken("/visitor-history", { method: "DELETE" });
+    loadVisitorHistory();
+}
+
+setInterval(receiveVisitors, 3000);
+receiveVisitors();
+
+/* ================================================= */
+/* TOUR PLAYERS: where each visitor's character walks inside the 3D tour */
+/* Blue dot + path. Admin only.                                          */
+/* ================================================= */
+const tourLayer = L.layerGroup().addTo(map);
+const tourMarkers = {};
+
+async function receiveTourPlayers() {
+    try {
+        const r = await fetch("/tour-players?time=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return;
+        const list = await r.json();
+        livePlayers = list;
+        renderVisitors();
+        const seen = new Set();
+        list.forEach(p => {
+            seen.add(p.id);
+            const pos = [p.latitude, p.longitude];
+            const colour = p.online ? "#1e88e5" : "#9e9e9e";
+            const label = "\u{1F3AE} " + escapeHtmlV(p.name) + (p.online ? "" : " (left)");
+            const popup = "<b>" + label + "</b><br>In the 3D tour for " + p.minutes + " min" +
+                          "<br>Last move " + Math.round(p.age_s) + " s ago" +
+                          "<br>Path points: " + p.trail.length;
+            let m = tourMarkers[p.id];
+            if (!m) {
+                m = {
+                    path: L.polyline(p.trail, { color: colour, weight: 3, opacity: 0.7, dashArray: "6 6" }).addTo(tourLayer),
+                    dot: L.circleMarker(pos, { radius: 7, color: "#fff", weight: 2, fillColor: colour, fillOpacity: 1 })
+                          .addTo(tourLayer)
+                };
+                m.dot.bindTooltip(label, { permanent: true, direction: "bottom", offset: [0, 8] });
+                tourMarkers[p.id] = m;
+            }
+            m.path.setLatLngs(p.trail).setStyle({ color: colour });
+            m.dot.setLatLng(pos).setStyle({ fillColor: colour });
+            m.dot.setTooltipContent(label);
+            m.dot.bindPopup(popup);
+        });
+        Object.keys(tourMarkers).forEach(id => {
+            if (!seen.has(id)) {
+                tourLayer.removeLayer(tourMarkers[id].dot);
+                tourLayer.removeLayer(tourMarkers[id].path);
+                delete tourMarkers[id];
+            }
+        });
+    } catch (e) {
+        console.log("Tour update error:", e);
+    }
+}
+setInterval(receiveTourPlayers, 3000);
+receiveTourPlayers();
+</script>
+
+</body>
+
+</html>

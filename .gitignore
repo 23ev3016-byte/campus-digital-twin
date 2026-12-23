@@ -1,0 +1,20 @@
+# secrets and local settings
+.env
+secrets.json
+local.properties
+# private data
+detections.json
+uploaded_photos.json
+visitor_passes.json
+uploads/
+photos/
+# models, builds, environments
+*.pt
+*.tflite
+*.apk
+cv_env/
+__pycache__/
+.gradle/
+build/
+.idea/
+.vscode/

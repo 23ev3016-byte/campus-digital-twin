@@ -1,0 +1,138 @@
+{
+ "steps": [
+  {
+   "label": "2022",
+   "date": "2 January 2022",
+   "release": 25982,
+   "zoom": 18,
+   "text": "The highway is being built. The campus land is overgrown.",
+   "buildings": []
+  },
+  {
+   "label": "2023",
+   "date": "1 February 2023",
+   "release": 64776,
+   "zoom": 18,
+   "text": "Land cleared. Foundations of the Academic Block and Boys Hostel A.",
+   "buildings": [
+    {
+     "name": "Academic Block",
+     "state": "building",
+     "part": 0.05
+    },
+    {
+     "name": "Boys Hostel A",
+     "state": "building",
+     "part": 0.05
+    }
+   ]
+  },
+  {
+   "label": "2024",
+   "date": "18 January 2024",
+   "release": 20337,
+   "zoom": 18,
+   "text": "Academic Block and Mess have a roof. Three hostels are being built.",
+   "buildings": [
+    {
+     "name": "Academic Block",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Mess",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Boys Hostel A",
+     "state": "building",
+     "part": 0.75
+    },
+    {
+     "name": "Girls Hostel",
+     "state": "building",
+     "part": 0.5
+    },
+    {
+     "name": "Boys Hostel B",
+     "state": "building",
+     "part": 0.2
+    }
+   ]
+  },
+  {
+   "label": "Feb 2025",
+   "date": "13 February 2025",
+   "release": 48925,
+   "zoom": 18,
+   "text": "Roads, roundabout and gate are there. Boys Hostel A and Girls Hostel have a roof.",
+   "buildings": [
+    {
+     "name": "Academic Block",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Mess",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Boys Hostel A",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Girls Hostel",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Boys Hostel B",
+     "state": "building",
+     "part": 0.6
+    }
+   ]
+  },
+  {
+   "label": "Dec 2025",
+   "date": "25 December 2025",
+   "release": 49059,
+   "zoom": 18,
+   "text": "Boys Hostel B has a roof and the Canteen is there. No new large building site is visible.",
+   "buildings": [
+    {
+     "name": "Academic Block",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Mess",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Boys Hostel A",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Girls Hostel",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Boys Hostel B",
+     "state": "roof",
+     "part": 1
+    },
+    {
+     "name": "Canteen",
+     "state": "roof",
+     "part": 1
+    }
+   ]
+  }
+ ]
+}

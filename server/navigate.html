@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RGIPT campus navigation</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/campus_nav.js"></script>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;font:16px Arial,sans-serif;background:#fff;color:#111827}
+#map{flex:1;min-height:0}.bar{padding:12px 14px;border-bottom:1px solid #d1d5db}.bar.bottom{border:0;border-top:1px solid #d1d5db}
+label{display:block;font-size:14px;margin-bottom:4px}select,button,.btn{font:inherit;min-height:46px;border-radius:8px;border:1px solid #9ca3af;background:#fff;color:#111827;padding:8px 12px}
+select{width:100%}button,.btn{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}.main{background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:bold}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#info{font-size:19px;font-weight:bold}#note{font-size:14px;color:#374151;margin-top:4px}[hidden]{display:none!important}
+#ask{display:flex;gap:8px;margin-top:10px}#ask input{flex:1;min-width:0;font:inherit;min-height:46px;border-radius:8px;border:1px solid #9ca3af;padding:8px 12px}
+#reply{margin-top:10px;overflow-wrap:anywhere}#small{font-size:13px;color:#374151;margin-top:4px}
+</style></head><body>
+<div class="bar"><label for="to">Where do you want to go? / Kahan jaana hai?</label><select id="to"></select>
+  <form id="ask"><input id="q" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Ask the Campus Assistant" placeholder="Ask: canteen kahan hai?"><button id="askBtn">Ask</button></form>
+  <div id="reply" role="status" hidden></div><div class="row" id="choices" hidden></div>
+  <div id="small" hidden>Some answers are written by Google Gemini and can be wrong. Do not write your name or phone number.</div></div>
+<div id="map"></div>
+<div class="bar bottom">
+  <div id="info" role="status">Choose a place</div><div id="note"></div>
+  <div class="row"><button class="main" id="start">Start navigation</button><button id="me" hidden>Show me</button>
+  <a class="btn" id="gm" target="_blank" rel="noopener" hidden>Google Maps to the gate</a>
+  <button id="sharePlace">Send this place</button><button id="shareMe">Send my location</button></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let data, nav, goal = null, watch = null;
+
+function showInfo(i) {
+    $("gm").hidden = !i.far;
+    if (!goal) $("info").textContent = "Choose a place";
+    else if (i.arrived) $("info").textContent = "You have arrived: " + goal.name;
+    else if (i.far) $("info").textContent = "You are " + (i.meters / 1000).toFixed(1) + " km from the campus";
+    else if (i.meters) $("info").textContent = Math.round(i.meters) + " m, about " + i.minutes + " min walk to " + goal.name;
+    else $("info").textContent = goal.name;
+}
+function setGoal(g) { goal = g; nav.setGoal(g.at, g.name); }
+
+/** Link formats: #to=canteen   or   #at=13.12610,77.80950&name=Manas */
+function readLink() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    const place = data.places.find(p => p.id === h.get("to"));
+    const at = (h.get("at") || "").split(",").map(Number);
+    $("to").querySelector("[value=shared]")?.remove();
+    if (place) { $("to").value = place.id; setGoal(place); }
+    else if (at.length === 2 && at.every(Number.isFinite) && CampusNav.dist(at, data.centre) < 3000) {
+        const name = (h.get("name") || "").slice(0, 40) || "Shared location";
+        $("to").add(new Option(name, "shared"), 1); $("to").value = "shared"; setGoal({ at, name });
+    } else if (h.get("at")) $("note").textContent = "This shared location is not on the campus.";
+}
+function gpsText(e) {
+    return e.code === 1 ? "Location is blocked. Allow it in the browser settings, then press Start again."
+        : "Waiting for GPS. Go outside or near a window.";
+}
+$("start").onclick = () => {
+    if (!goal) { $("info").textContent = "First choose a place"; return; }
+    if (!navigator.geolocation) { $("note").textContent = "This browser has no GPS."; return; }
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    $("note").textContent = "Finding your location...";
+    watch = navigator.geolocation.watchPosition(p => {
+        $("note").textContent = "GPS ±" + Math.round(p.coords.accuracy) + " m. Your location stays on this phone.";
+        $("me").hidden = false; $("start").textContent = "Restart";
+        nav.setMe([p.coords.latitude, p.coords.longitude], p.coords.accuracy);
+    }, e => $("note").textContent = gpsText(e), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+};
+$("me").onclick = () => nav.centreOnMe();
+function choose(id) {
+    const p = data.places.find(x => x.id === id);
+    if (p) { $("to").value = p.id; history.replaceState(null, "", "#to=" + p.id); setGoal(p); }
+}
+$("to").onchange = () => choose($("to").value);
+
+/** Campus Assistant. Only the question is sent, never the location. */
+$("ask").onsubmit = async e => {
+    e.preventDefault();
+    const q = $("q").value.trim();
+    if (!q || !data || $("askBtn").disabled) return;
+    $("askBtn").disabled = true; $("choices").hidden = true; $("small").hidden = false;
+    $("reply").hidden = false; $("reply").textContent = "Thinking...";
+    try {
+        const r = await fetch("/go/ask", { method: "POST", body: JSON.stringify({ q }),
+            headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" } });
+        const a = await r.json();
+        $("reply").textContent = a.answer || a.error;                 // text only, never HTML
+        if (a.place) choose(a.place);
+        $("choices").replaceChildren(...(a.choices || []).map(id => {
+            const b = document.createElement("button");
+            b.textContent = data.places.find(p => p.id === id)?.name || id;
+            b.onclick = () => { choose(id); $("choices").hidden = $("reply").hidden = true; };
+            return b;
+        }));
+        $("choices").hidden = !(a.choices || []).length;
+        if (r.ok) $("q").value = "";
+    } catch { $("reply").textContent = "No answer. Check the internet and try again."; }
+    $("askBtn").disabled = false;
+};
+
+async function send(hash, text) {
+    const url = location.origin + "/go#" + hash;
+    try {
+        if (navigator.share) await navigator.share({ title: "RGIPT campus", text, url });
+        else { await navigator.clipboard.writeText(url); $("note").textContent = "Link copied. Paste it in WhatsApp."; }
+    } catch (e) { if (e.name !== "AbortError") prompt("Copy this link:", url); }
+}
+$("sharePlace").onclick = () => {
+    const p = data.places.find(x => x.id === $("to").value);
+    if (p) send("to=" + p.id, "Way to " + p.name); else $("note").textContent = "First choose a place";
+};
+$("shareMe").onclick = () => {
+    $("note").textContent = "Finding your location...";
+    navigator.geolocation.getCurrentPosition(p => {
+        const name = (prompt("GPS ±" + Math.round(p.coords.accuracy) + " m. Your name for the link:", "") || "").trim().slice(0, 40);
+        $("note").textContent = "The link shows where you are now. It does not follow you.";
+        const h = new URLSearchParams({ name: name || "Shared location" });
+        send("at=" + p.coords.latitude.toFixed(6) + "," + p.coords.longitude.toFixed(6) + "&" + h, "Come to me on the campus");
+    }, e => $("note").textContent = gpsText(e), { enableHighAccuracy: true, timeout: 20000 });
+};
+CampusNav.load().then(d => {
+    data = d; nav = CampusNav.createMap("map", d, showInfo);
+    $("to").add(new Option("Choose a place", "")); d.places.forEach(p => $("to").add(new Option(p.name, p.id)));
+    readLink(); addEventListener("hashchange", readLink);
+}).catch(() => $("info").textContent = "Could not load the map. Check internet and open the page again.");
+</script></body></html>

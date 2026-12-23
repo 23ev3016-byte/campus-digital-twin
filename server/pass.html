@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RGIPT visitor pass</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/campus_nav.js"></script>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font:17px Arial,sans-serif;background:#fff;color:#111827}[hidden]{display:none!important}
+form{max-width:480px;margin:0 auto;padding:18px 16px 40px}h1{font-size:24px;margin:0 0 6px}p{line-height:1.45}label{display:block;margin-top:14px;font-weight:bold}
+input,select,button{font:inherit;width:100%;min-height:48px;padding:9px 12px;margin-top:5px;border:1px solid #6b7280;border-radius:8px;background:#fff;color:#111827}
+.consent{display:flex;gap:12px;font-weight:normal;background:#f3f4f6;padding:12px;border-radius:8px;line-height:1.45}.consent input{width:26px;min-height:26px;flex:none;margin:0}
+button{cursor:pointer;font-weight:bold}.main{background:#1d4ed8;border-color:#1d4ed8;color:#fff;margin-top:18px}.err{color:#b91c1c;font-weight:bold}
+#live{height:100%;display:flex;flex-direction:column}#top,#bottom{padding:12px 16px}#code{font-size:46px;font-weight:bold;letter-spacing:6px}#state{font-size:19px;font-weight:bold}
+#gps{margin-top:4px;font-size:15px}#gps.bad{color:#b91c1c;font-weight:bold}#map{flex:1;min-height:0}#way{font-weight:bold}
+</style></head><body>
+<form id="form" hidden>
+  <h1>Visitor pass / Visitor pass banayein</h1>
+  <p>Fill this at the gate and show the number to the guard.<br>Form bharein aur number guard ko dikhayein.</p>
+  <label for="name">Your name / Aapka naam</label><input id="name" autocomplete="name" maxlength="40" required>
+  <label for="phone">Phone number</label><input id="phone" type="tel" autocomplete="tel" maxlength="16" required>
+  <label for="purpose">Purpose / Kaam</label><select id="purpose" required><option value="">Choose</option><option value="delivery">Delivery</option><option value="guest">Guest / parent</option><option value="work">Repair / work</option><option value="other">Other</option></select>
+  <label for="meet">Whom do you want to meet? / Kisse milna hai?</label><input id="meet" maxlength="60" required>
+  <label for="place">Where? / Kahan jaana hai?</label><select id="place" required><option value="">Choose</option></select>
+  <label for="vehicle">Vehicle number (if any)</label><input id="vehicle" maxlength="20">
+  <label class="consent"><input type="checkbox" id="consent" required><span>I agree: campus security can see my name, phone, live location and path <b>from entry until exit</b>. It is deleted after {{DAYS}} days.<br><br>Main sehmat hoon: entry se exit tak security mera naam, phone, location aur raasta dekh sakti hai. {{DAYS}} din baad yeh delete ho jaata hai.</span></label>
+  <p class="err" id="err" role="alert"></p>
+  <button class="main" id="send">Get pass / Pass banayein</button>
+</form>
+<div id="live" hidden>
+  <div id="top"><div id="code"></div><div id="state" role="status"></div><div id="gps"></div></div>
+  <div id="map"></div>
+  <div id="bottom"><div id="way"></div>
+    <button id="gpsBtn" hidden>Turn on location / Location on karein</button>
+    <button id="leave">I am leaving the campus / Main ja raha hoon</button><button id="again" hidden>New pass / Naya pass</button></div>
+</div>
+<script>
+const $ = id => document.getElementById(id), KEY = "campusPass";
+let pass = null, data, nav, watch = null, last = null, gps = "unknown", lock = null, status = "", timer = null;
+try { pass = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
+
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const TEXT = {
+    waiting: "Show this number to the guard / Yeh number guard ko dikhayein",
+    inside: "Entry allowed. Keep this page open / Yeh page khula rakhein",
+    leaving: "Location is off. Show this at the gate / Gate par dikhayein",
+    out: "Visit finished. Thank you! / Dhanyavaad!", refused: "Entry not allowed. Talk to the guard.",
+    expired: "This pass is too old. Make a new one.", cancelled: "Pass cancelled."
+};
+
+$("form").onsubmit = async ev => {
+    ev.preventDefault(); $("err").textContent = ""; $("send").disabled = true;
+    const v = id => $(id).value;
+    try {
+        const r = await post("/pass/new", { name: v("name"), phone: v("phone"), purpose: v("purpose"), meet: v("meet"),
+            place: v("place"), vehicle: v("vehicle"), consent: $("consent").checked });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        pass = { id: d.id, token: d.token }; localStorage.setItem(KEY, JSON.stringify(pass));
+        showLive(); startGps(); ping();
+    } catch (e) { $("err").textContent = e instanceof TypeError ? "No internet. Try again." : e.message; }
+    $("send").disabled = false;
+};
+function showForm() { $("live").hidden = true; $("form").hidden = false; }
+function showLive() {
+    $("form").hidden = true; $("live").hidden = false;
+    if (!nav) nav = CampusNav.createMap("map", data, i => {
+        $("way").textContent = i.arrived ? "You have arrived / Aap pahunch gaye" : i.meters && !i.far ? Math.round(i.meters) + " m, about " + i.minutes + " min walk" : "";
+    });
+    if (!timer) timer = setInterval(ping, 5000);
+}
+function startGps() {
+    if (!navigator.geolocation) { gps = "error"; return; }
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    watch = navigator.geolocation.watchPosition(p => {
+        gps = "ok"; last = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() };
+        nav.setMe([last.lat, last.lon], last.acc); draw();
+    }, e => { gps = e.code === 1 ? "denied" : "error"; draw(); if (e.code === 1) ping(); },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+    keepAwake();
+}
+function stopGps() {
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    watch = null; last = null; if (lock) { lock.release().catch(() => { }); lock = null; }
+}
+async function keepAwake() { try { lock = await navigator.wakeLock.request("screen"); } catch (e) { } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && watch !== null) { keepAwake(); ping(); } });
+
+function draw() {
+    const on = status === "waiting" || status === "inside";
+    $("state").textContent = TEXT[status] || "Connecting...";
+    $("gps").className = on && gps !== "ok" ? "bad" : "";
+    $("gps").textContent = !on ? "" : gps === "ok" ? "Location on" + (last ? ", ±" + Math.round(last.acc) + " m" : "")
+        : gps === "denied" ? "Location is blocked. Allow it in the browser, or talk to the guard." : "Waiting for GPS / GPS dhoondh rahe hain";
+    $("gpsBtn").hidden = !(on && gps !== "ok");
+    $("leave").hidden = !on; $("again").hidden = !["out", "refused", "expired", "cancelled"].includes(status);
+}
+async function ping() {
+    if (!pass) return;
+    const b = { id: pass.id, token: pass.token, gps };
+    // Before the guard says yes only "GPS works / does not work" is sent, not the position.
+    if (status === "inside" && last && Date.now() - last.at < 20000) Object.assign(b, { lat: last.lat, lon: last.lon, acc: last.acc });
+    try {
+        const r = await post("/pass/ping", b);
+        if (r.status === 404) { localStorage.removeItem(KEY); pass = null; clearInterval(timer); timer = null; stopGps(); showForm(); return; }
+        if (!r.ok) return;
+        const d = await r.json(), old = status;
+        status = d.status; $("code").textContent = d.code;
+        if (old !== status) {
+            const p = data.places.find(x => x.id === d.place); if (p && !old) nav.setGoal(p.at, p.name);
+            if (status === "waiting" || status === "inside") { if (watch === null) startGps(); }
+            else { stopGps(); if (status !== "leaving") { clearInterval(timer); timer = null; localStorage.removeItem(KEY); pass = null; } }
+        }
+        draw();
+    } catch (e) { $("state").textContent = "No internet, trying again / Internet nahi hai"; }
+}
+$("gpsBtn").onclick = startGps;
+$("again").onclick = () => location.reload();
+$("leave").onclick = async () => {
+    if (!pass || !confirm("Leaving the campus now? / Kya aap ja rahe hain?")) return;
+    try { const r = await post("/pass/leave", pass); if (r.ok) ping(); } catch (e) { alert("No internet. Try again."); }
+};
+CampusNav.load().then(d => {
+    data = d; d.places.filter(p => p.id !== "gate").forEach(p => $("place").add(new Option(p.name, p.id)));
+    if (pass && pass.id) { showLive(); ping(); } else showForm();
+}).catch(() => { document.body.textContent = "Could not load the page. Check internet and open it again."; });
+</script></body></html>

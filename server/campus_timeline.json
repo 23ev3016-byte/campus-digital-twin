@@ -1,0 +1,104 @@
+{
+ "note": "Read by eye from Esri World Imagery Wayback pictures on 2026-12-23. date = day the picture was taken, release = Wayback version that shows it. roof = roof visible from above, not the opening date. Buildings not listed were not there.",
+ "steps": [
+  {
+   "date": "2011-11-20",
+   "release": 4230,
+   "zoom": 17,
+   "text": "Farmland. No campus yet.",
+   "buildings": {}
+  },
+  {
+   "date": "2014-01-23",
+   "release": 6984,
+   "zoom": 17,
+   "text": "Farmland. No campus yet.",
+   "buildings": {}
+  },
+  {
+   "date": "2016-04-22",
+   "release": 2168,
+   "zoom": 17,
+   "text": "Farmland. No campus yet.",
+   "buildings": {}
+  },
+  {
+   "date": "2018-01-06",
+   "release": 11351,
+   "zoom": 17,
+   "text": "Farmland. No campus yet.",
+   "buildings": {}
+  },
+  {
+   "date": "2020-02-28",
+   "release": 8432,
+   "zoom": 18,
+   "text": "Building material and small sheds on the land. None of today's buildings yet.",
+   "buildings": {}
+  },
+  {
+   "date": "2020-10-26",
+   "release": 44710,
+   "zoom": 18,
+   "text": "Little change since February.",
+   "buildings": {}
+  },
+  {
+   "date": "2022-01-02",
+   "release": 25982,
+   "zoom": 18,
+   "text": "The highway is being built. The campus land is overgrown.",
+   "buildings": {}
+  },
+  {
+   "date": "2023-02-01",
+   "release": 64776,
+   "zoom": 18,
+   "text": "Land cleared. Foundations of the Academic Block and Boys Hostel A.",
+   "buildings": {
+    "academic": "building",
+    "boysA": "building"
+   }
+  },
+  {
+   "date": "2024-01-18",
+   "release": 20337,
+   "zoom": 18,
+   "text": "Academic Block and Mess have a roof. Three hostels are being built.",
+   "buildings": {
+    "academic": "roof",
+    "mess": "roof",
+    "boysA": "building",
+    "girls": "building",
+    "boysB": "building"
+   }
+  },
+  {
+   "date": "2025-02-13",
+   "release": 48925,
+   "zoom": 18,
+   "text": "Roads, roundabout and gate are there. Boys Hostel A and Girls Hostel have a roof.",
+   "buildings": {
+    "academic": "roof",
+    "mess": "roof",
+    "boysA": "roof",
+    "girls": "roof",
+    "boysB": "building"
+   }
+  },
+  {
+   "date": "2025-12-25",
+   "release": 49059,
+   "zoom": 18,
+   "text": "Boys Hostel B has a roof and the Canteen is there. No new large building site is visible.",
+   "buildings": {
+    "academic": "roof",
+    "mess": "roof",
+    "boysA": "roof",
+    "girls": "roof",
+    "boysB": "roof",
+    "canteen": "roof"
+   }
+  }
+ ]
+}

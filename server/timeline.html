@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RGIPT campus timeline</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;font:16px Arial,sans-serif;background:#fff;color:#111827}
+#map{flex:1;min-height:0;background:#374151}.bar{padding:12px 14px;border-top:1px solid #d1d5db}
+#date{font-size:22px;font-weight:bold}#text{margin-top:4px;min-height:2.5em}
+.row{display:flex;gap:10px;align-items:center;margin-top:8px}#range{flex:1;min-width:0;height:32px;accent-color:#1d4ed8}
+button{font:inherit;min-height:46px;min-width:76px;border-radius:8px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;font-weight:bold;cursor:pointer}
+#list{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:10px 0 0;padding:0;list-style:none}
+#list i{display:inline-block;width:12px;height:12px;border:2px solid #9ca3af;margin-right:6px;vertical-align:-1px}#list .building i{border-color:#ea580c}#list .roof i{border-color:#15803d;background:#15803d}
+#small{font-size:13px;color:#374151;margin-top:8px}
+</style></head><body>
+<div id="map"></div>
+<div class="bar">
+  <div id="date" role="status">Loading...</div><div id="text"></div>
+  <div class="row"><button id="play">Play</button><input type="range" id="range" min="0" value="0" step="1" aria-label="Date of the satellite picture"></div>
+  <ul id="list"></ul>
+  <div id="small">Status was read by eye from satellite pictures. "Roof on" is the first picture that shows a roof, not the opening date.</div>
+</div>
+<script>
+const $ = id => document.getElementById(id), get = u => fetch(u, { headers: { "ngrok-skip-browser-warning": "true" } }).then(r => r.json());
+const WORDS = { none: "not there yet", building: "being built", roof: "roof on" }, COLOURS = { building: "#fb923c", roof: "#4ade80" };
+const TILES = "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/";
+let steps, places, map, layers = [], outlines, timer = null, shown = -1;
+
+function layer(i) {
+    return layers[i] ||= L.tileLayer(TILES + steps[i].release + "/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: steps[i].zoom, zIndex: 1, attribution: "Imagery © Esri, Maxar, Vantor (Wayback)" });
+}
+function show(i) {
+    const s = steps[i], old = shown; shown = i;
+    if (old !== i) {
+        const now = layer(i).setZIndex(2).addTo(map);
+        // Keep the previous picture below until the new one is loaded, so the map never flashes empty.
+        const tidy = () => { if (shown === i) layers.forEach((l, k) => { if (k !== i && l) map.removeLayer(l); }); };
+        layers.forEach((l, k) => { if (l && k !== i) l.setZIndex(1); });
+        now.once("load", tidy); setTimeout(tidy, 4000);
+    }
+    $("range").value = i; $("text").textContent = s.text;
+    const d = new Date(s.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+    $("date").textContent = d; $("range").setAttribute("aria-valuetext", d);
+    outlines.clearLayers();
+    $("list").replaceChildren(...places.map(p => {
+        const st = s.buildings[p.id] || "none", li = document.createElement("li");
+        li.className = st; li.append(document.createElement("i"), p.name + ": " + WORDS[st]);
+        if (st !== "none") L.rectangle([[p.box[0], p.box[1]], [p.box[2], p.box[3]]], { color: COLOURS[st], weight: 3, fill: false, dashArray: st === "building" ? "6 5" : null, interactive: false }).addTo(outlines);
+        return li;
+    }));
+}
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+$("play").onclick = () => {
+    if (timer) return stop();
+    if (shown === steps.length - 1) show(0);
+    $("play").textContent = "Stop";
+    timer = setInterval(() => { show(shown + 1); if (shown === steps.length - 1) stop(); }, 2500);
+};
+$("range").oninput = () => { stop(); show(+$("range").value); };
+Promise.all([get("/campus-timeline.json"), get("/campus-routes.json")]).then(([t, c]) => {
+    steps = t.steps; places = c.places.filter(p => p.box); $("range").max = steps.length - 1;
+    map = L.map("map", { zoomControl: false }); L.control.zoom({ position: "bottomright" }).addTo(map);
+    map.fitBounds([[13.1253, 77.8080], [13.1279, 77.8126]]); outlines = L.layerGroup().addTo(map); show(steps.length - 1);
+}).catch(() => $("date").textContent = "Could not load the timeline. Check the internet and open the page again.");
+</script></body></html>
