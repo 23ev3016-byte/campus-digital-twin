@@ -375,6 +375,8 @@ body {
 <div id="visitorPanel" class="visitor-panel">
     <h3>In the tour now</h3>
     <div id="visitorList">Nobody is in the tour right now.</div>
+    <h3>On campus with a gate pass</h3>
+    <div id="passList">Nobody is inside right now.</div>
     <h3>Last 30 days</h3>
     <div id="visitorHistory">Loading...</div>
     <button type="button" class="danger" onclick="clearVisitorHistory()">Delete history</button>
@@ -465,6 +467,8 @@ body {
         Other Objects
 
     </div>
+
+    <div class="legend-item"><span class="legend-dot" style="background:#a855f7"></span>Gate pass GPS trail</div>
 
     <div class="legend-item">
 
@@ -2400,6 +2404,67 @@ async function receiveTourPlayers() {
 }
 setInterval(receiveTourPlayers, 3000);
 receiveTourPlayers();
+
+/* ================================================= */
+/* GATE PASS VISITORS: real GPS and the walked path, from the guard's Allow until the exit. */
+/* Purple dot + line, red with an alert. Same data as /gate (the visitor agreed on the form). */
+/* ================================================= */
+const passLayer = L.layerGroup().addTo(map);
+const passMarkers = {};
+let passBusy = false;
+
+async function receivePasses() {
+    if (passBusy) return;
+    passBusy = true;
+    try {
+        const r = await fetch("/gate/passes", { cache: "no-store" });
+        if (!r.ok) return;
+        const inside = (await r.json()).passes.filter(p => p.status === "inside" || p.status === "leaving");
+        const full = await Promise.all(inside.map(p => fetch("/gate/pass/" + p.id, { cache: "no-store" })
+            .then(x => x.ok ? x.json() : null).catch(() => null)));
+        const seen = new Set();
+        full.filter(p => p && p.last).forEach(p => {
+            seen.add(p.id);
+            const pos = [p.last.lat, p.last.lon], colour = p.alerts.length ? "#dc2626" : "#a855f7";
+            const path = p.trail.map(t => [t[0], t[1]]);
+            const label = "\u{1F6B6} " + escapeHtmlV(p.name);
+            let m = passMarkers[p.id];
+            if (!m) {
+                m = passMarkers[p.id] = {
+                    path: L.polyline(path, { weight: 4, opacity: 0.9 }).addTo(passLayer),
+                    dot: L.circleMarker(pos, { radius: 8, color: "#fff", weight: 2, fillOpacity: 1 }).addTo(passLayer)
+                };
+                m.dot.bindTooltip(label, { permanent: true, direction: "right", offset: [8, 0] });
+                m.dot.bindPopup("");
+            }
+            m.path.setLatLngs(path).setStyle({ color: colour });
+            m.dot.setLatLng(pos).setStyle({ fillColor: colour });
+            m.dot.setPopupContent("<b>" + label + "</b><br>" + escapeHtmlV(p.purpose) + ", " + escapeHtmlV(p.place) +
+                "<br>GPS ±" + Math.round(p.last.acc) + " m<br>Path points: " + path.length +
+                p.alerts.map(a => "<br>⚠ " + escapeHtmlV(a)).join(""));
+        });
+        Object.keys(passMarkers).forEach(id => {
+            if (seen.has(id)) return;
+            passLayer.removeLayer(passMarkers[id].dot);
+            passLayer.removeLayer(passMarkers[id].path);
+            delete passMarkers[id];
+        });
+        document.getElementById("passList").innerHTML = inside.length ? inside.map(p =>
+            `<button type="button" class="visitor-row" data-id="${escapeHtmlV(p.id)}" onclick="showPass(this.dataset.id)">${escapeHtmlV(p.name)}<small>${escapeHtmlV(p.place)} · ${p.last ? "live GPS ±" + Math.round(p.last.acc) + " m" : "no GPS yet"}${p.alerts.map(a => " · ⚠ " + escapeHtmlV(a)).join("")}</small></button>`
+        ).join("") : "Nobody is inside right now.";
+    } catch (e) {
+        console.log("Gate pass update error:", e);
+    } finally {
+        passBusy = false;
+    }
+}
+
+function showPass(id) {
+    const m = passMarkers[id];
+    if (m) map.fitBounds(m.path.getBounds().extend(m.dot.getLatLng()).pad(0.3), { maxZoom: 19 });
+}
+setInterval(receivePasses, 4000);
+receivePasses();
 </script>
 
 </body>

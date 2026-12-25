@@ -76,7 +76,8 @@ public class OrbitCamera : MonoBehaviour
 
     void LateUpdate()
     {
-        if (target == null && !FromAbove) return;
+        if (CampusLook.Filming || (target == null && !FromAbove)) return;
+        if (!FromAbove && (focus - target.position).sqrMagnitude > 200f * 200f) focus = target.position;    // just arrived
 
         HandleMouse();
         HandleTouch();

@@ -2,11 +2,11 @@
 
 A digital twin of the RGIPT Bengaluru campus. A phone detects and measures real objects, a server puts them on a live map, and a 3D multiplayer tour shows them in the browser.
 
-**[Open the live 3D tour](https://23ev3016-byte.github.io/campus-tour/)** (no install, about 30 MB)
+**[Open the live 3D tour](https://23ev3016-byte.github.io/campus-tour/)** (no install, about 33 MB, best on a laptop)
 
-| Campus today, from above | The same campus in January 2024 |
+| Campus today, from above | A concept of the future campus |
 |---|---|
-| ![Campus today](docs/today.jpg) | ![Campus in 2024](docs/2024.jpg) |
+| ![Campus today](docs/today.jpg) | ![Future concept](docs/future.jpg) |
 
 ## How it works
 
@@ -31,14 +31,21 @@ flowchart LR
 - Live campus map with detections, photos and visitors.
 - Separate access for admin, guard, phone app and public, with rate limits.
 - Walking directions on real campus roads. The route is calculated on the visitor's phone.
-- Gate pass: form with consent, guard approval, live position and alerts until exit. Records are deleted after 7 days.
+- Gate pass: form with consent, guard approval, live position and alerts until exit. The guard screen beeps for a new alert. Records are deleted after 7 days.
 - Campus Assistant: code answers questions about places and distances, and Google Gemini answers the rest from a list of campus facts. It never receives the visitor's position.
 - Campus timeline from 2011 to 2025, based on old satellite pictures.
 
 **3D tour** ([unity/](unity), C#, Unity 6, Photon Fusion)
-- Walk around the campus together with other visitors.
-- Year slider that shows how the campus was built, with a view from above.
+- Walk around the campus. Visitors on the same link share one space (Photon Fusion).
+- Buildings, courts, gate and fences modelled from site photos, map data and satellite pictures. Day, sunset and night, and a camera film.
+- Year slider from January 2022 to today, with a view from above, plus a "Future" view based on a master plan picture. It is a concept, not an official plan.
+- The player walks around buildings, trees, lamps and fences. An automated test checks this at more than 800,000 places.
 - Shows objects measured by the phone app.
+- 60 FPS in Chrome on a laptop with integrated graphics.
+
+| Red hill, from the roundabout | Camera film, future view | Night |
+|---|---|---|
+| ![Hill](docs/hill.jpg) | ![Film](docs/film.jpg) | ![Night](docs/night.jpg) |
 
 | Walking in the tour | Directions to the canteen | Campus timeline |
 |---|---|---|
@@ -75,7 +82,7 @@ Open http://127.0.0.1:10000. On first start the server creates the admin passwor
 
 ## Unity part
 
-`unity/` holds the scripts and data written for this project. The full Unity project is not here because it uses third-party assets (Photon Fusion, tree and character models) that cannot be shared as source. The finished build is in [campus-tour](https://github.com/23ev3016-byte/campus-tour).
+`unity/` holds the scripts and data written for this project. The full Unity project is not here because it uses third-party assets (Photon Fusion, tree and character models) that cannot be shared as source. Textures made from the site photos are left out too; `look_tools/` holds the scripts that made them. The finished build is in [campus-tour](https://github.com/23ev3016-byte/campus-tour).
 
 ## Status and limits
 
@@ -83,6 +90,8 @@ This is a working prototype, not a finished security product.
 
 - The web tour, server and gate pass were tested on a laptop, with simulated GPS for the gate pass. A field test on campus is still to be done.
 - Phone GPS is usually 5 to 10 m off outdoors and worse inside buildings. A browser stops sending the position when the phone is locked, and the guard then gets an alert.
+- The multiplayer mode of the current build and its speed on phones are not tested yet.
+- Some places in the 3D campus (courts, gate, fences, new building) are estimated from photos and can be a few metres off.
 - The heights of unfinished buildings in the year slider are estimates. Building dates were read by eye from satellite pictures.
 
 ## Credits

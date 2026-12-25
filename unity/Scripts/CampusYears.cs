@@ -4,7 +4,7 @@
 // For an old date:  - the ground shows the satellite picture of that day (Esri Wayback, loaded live)
 //                   - buildings that did not exist are hidden, unfinished ones become a concrete frame
 //                   - today's road models and measured objects (trees, bins...) are hidden
-// "Today" puts everything back. Only the visitor's own screen changes, not the other visitors'.
+// "Today" puts everything back. "Future" shows an idea from the master plan picture (CampusFuture.cs). Only the visitor's own screen changes, not the other visitors'.
 //
 // Data: Assets/Resources/campus_years.json, made from campus_timeline.json of the server.
 // "part" = how much of an unfinished building is drawn (0.05 = foundation). It is an estimate.
@@ -30,7 +30,8 @@ public class CampusYears : MonoBehaviour
     class Picture { public GameObject root; public int waiting, failed; }
 
     Step[] steps;
-    int shown;                                                       // steps.Length = today
+    int shown;                                                       // steps.Length = today, one more = the future
+    int Future => steps.Length + 1;
     CampusSpawner spawner;
     Renderer ground;
     OrbitCamera orbit;
@@ -39,6 +40,7 @@ public class CampusYears : MonoBehaviour
     readonly Dictionary<int, Picture> pictures = new Dictionary<int, Picture>();
     GameObject frames;
     float nextHide;
+    float covered;                                                   // part of the screen under the panel
     GUIStyle titleStyle, textStyle, buttonStyle, activeStyle;
     static Rect panelOnScreen;                                       // pixels, y from the top
 
@@ -51,7 +53,7 @@ public class CampusYears : MonoBehaviour
     }
 
     /// Is this screen point (y from the bottom) on the slider panel? Then a click must not walk or turn the camera.
-    public static bool OverPanel(Vector2 p) => panelOnScreen.Contains(new Vector2(p.x, Screen.height - p.y));
+    public static bool OverPanel(Vector2 p) => panelOnScreen.Contains(new Vector2(p.x, Screen.height - p.y)) || CampusLook.OverUi(p);
 
     public static Step[] LoadSteps()
     {
@@ -97,31 +99,36 @@ public class CampusYears : MonoBehaviour
     void HideObjects(bool hide)
     {
         foreach (var r in spawner.GetComponentsInChildren<Renderer>()) r.forceRenderingOff = hide;
+        foreach (var o in spawner.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) o.enabled = !hide;
     }
 
     public void Show(int i)
     {
-        i = Mathf.Clamp(i, 0, steps.Length);
+        i = Mathf.Clamp(i, 0, Future);
         if (i == shown) return;
+        bool wider = (i == Future) != (shown == Future);
         shown = i;
-        bool today = i == steps.Length;
+        bool today = i == steps.Length, complete = i >= steps.Length;
 
-        foreach (var r in roads) if (r != null) r.forceRenderingOff = !today;
+        foreach (var r in roads) if (r != null) r.forceRenderingOff = !complete;
         HideObjects(!today);
+        CampusLook.ShowTime(today, i == Future);
         foreach (var p in pictures) p.Value.root.SetActive(p.Key == i);
         if (frames != null) Destroy(frames);
         frames = new GameObject("Buildings under construction");
 
         foreach (var m in models)
         {
-            var b = today ? null : Array.Find(steps[i].buildings, x => x.name == m.Key);
-            bool finished = today || (b != null && b.state == "roof");
+            var b = complete ? null : Array.Find(steps[i].buildings, x => x.name == m.Key);
+            bool finished = complete || (b != null && b.state == "roof");
             var r = m.Value.GetComponent<Renderer>();
             r.forceRenderingOff = !finished;
+            CampusLook.ShowBuilding(m.Key, finished);
             foreach (var c in m.Value.GetComponents<Collider>()) c.enabled = finished;
             if (!finished && b != null) BuildFrame(r.bounds, b.part);
         }
-        if (!today && (!pictures.TryGetValue(i, out var old) || old.failed > 0)) LoadPicture(i);
+        if (!complete && (!pictures.TryGetValue(i, out var old) || old.failed > 0)) LoadPicture(i);
+        if (wider && orbit != null && orbit.FromAbove) { orbit.BackToCharacter(); orbit.ShowFromAbove(CampusArea(), covered); }     // the future campus is larger
     }
 
     /// Concrete floors and columns on the footprint of the building; a low slab for a foundation.
@@ -250,27 +257,28 @@ public class CampusYears : MonoBehaviour
         GUI.DrawTexture(p, Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        bool today = shown == steps.Length;
-        GUI.Label(new Rect(p.x + 14, p.y + 6, w - 220, 32), today ? "Campus today" : "Campus on " + steps[shown].date, titleStyle);
+        bool today = shown == steps.Length; covered = (h + 24f) * s / Screen.height;
+        GUI.Label(new Rect(p.x + 14, p.y + 6, w - 220, 32), today ? "Campus today" : shown == Future ? "Future campus (idea)" : "Campus on " + steps[shown].date, titleStyle);
         GUI.Label(new Rect(p.x + 14, p.y + 46, w - 28, 62), today ? "Move the slider to see how the campus was built." : Text(), textStyle);
 
         if (orbit == null) orbit = FindAnyObjectByType<OrbitCamera>();
         if (orbit != null && GUI.Button(new Rect(p.x + w - 196, p.y + 8, 184, 36), orbit.FromAbove ? "Back to walking" : "View from above", buttonStyle))
         {
-            if (orbit.FromAbove) orbit.BackToCharacter(); else orbit.ShowFromAbove(CampusArea(), (h + 24f) * s / Screen.height);
+            if (orbit.FromAbove) orbit.BackToCharacter(); else orbit.ShowFromAbove(CampusArea(), covered);
         }
 
-        int next = Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(p.x + 20, p.y + 112, w - 40, 24), shown, 0, steps.Length));
-        float cell = (w - 20f) / (steps.Length + 1);
-        for (int i = 0; i <= steps.Length; i++)
+        int next = Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(p.x + 20, p.y + 112, w - 40, 24), shown, 0, Future));
+        float cell = (w - 20f) / (Future + 1);
+        for (int i = 0; i <= Future; i++)
             if (GUI.Button(new Rect(p.x + 10 + i * cell + 2, p.y + 142, cell - 4, 44),
-                           i == steps.Length ? "Today" : steps[i].label, i == shown ? activeStyle : buttonStyle)) next = i;
+                           i == steps.Length ? "Today" : i == Future ? "Future" : steps[i].label, i == shown ? activeStyle : buttonStyle)) next = i;
         if (next != shown) Show(next);
     }
 
     /// All six buildings with 25 m around them.
     Bounds CampusArea()
     {
+        if (shown == Future) { var all = new Bounds(CampusLook.Place(-215f, -185f, 0), Vector3.zero); all.Encapsulate(CampusLook.Place(300f, 235f, 0)); return all; }
         Bounds b = default;
         bool first = true;
         foreach (var m in models.Values)
@@ -285,6 +293,7 @@ public class CampusYears : MonoBehaviour
 
     string Text()
     {
+        if (shown == Future) return "An idea based on a master plan picture, not an official plan. Places and sizes of new buildings are a guess. The red hill is levelled.";
         var s = steps[shown];
         string t = s.text;
         if (Array.Exists(s.buildings, b => b.state != "roof")) t += " Height of unfinished buildings is an estimate.";

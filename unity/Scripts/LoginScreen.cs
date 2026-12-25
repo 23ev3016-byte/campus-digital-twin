@@ -103,11 +103,13 @@ public class LoginScreen : MonoBehaviour
         }
 
         // Dark background + centred panel.
-        GUI.color = new Color(0, 0, 0, 0.6f);
+        GUI.color = new Color(0, 0, 0, 0.25f);                      // the campus film plays behind
         GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
         GUI.color = Color.white;
         var panel = new Rect(w / 2 - 300, h / 2 - 240, 600, gps != null ? 500 : 420);
-        GUI.Box(panel, "");
+        GUI.color = new Color(0.05f, 0.08f, 0.13f, 0.82f);
+        GUI.DrawTexture(panel, Texture2D.whiteTexture);
+        GUI.color = Color.white;
         GUILayout.BeginArea(new Rect(panel.x + 40, panel.y + 30, panel.width - 80, panel.height - 60));
         GUILayout.Label(title, titleStyle, GUILayout.Height(60));
         GUILayout.Space(20);

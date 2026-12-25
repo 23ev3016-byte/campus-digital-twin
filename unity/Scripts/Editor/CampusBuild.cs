@@ -1,6 +1,6 @@
 // CampusBuild.cs - Unity menu "Campus": check the scene, and make a small web build for GitHub Pages.
 //   Campus > 1. Check project           looks for missing links and tests the built-in props
-//   Campus > 2. Small web build         smaller web textures + gzip, output: GitHubBuild_small
+//   Campus > 2. Small web build         smaller web textures + gzip, output: D:\UnityProjects\GitHubBuild_small
 // The gzip files are unpacked by Unity's own loader, so GitHub Pages works and fix_build.py is not needed.
 // Only the WEB size of textures is changed; the original pictures stay as they are.
 
@@ -66,6 +66,9 @@ public static class CampusBuild
         var models = CampusYears.FindModels();
         Test("year slider finds the 6 buildings (" + models.Count + ")", models.Count == 6);
         Test("year slider: names in the data match the models", years != null && years.All(y => y.buildings.All(b => models.ContainsKey(b.name))));
+        foreach (var m in new[] { "SkyDay", "SkySunset", "SkyNight", "Stone", "Brick", "White", "GlassLit", "Grass", "LeavesA", "Glow", "Road", "Sandstone", "Ledger", "Paver", "SoilPatch", "Sheet", "Signs", "BlueGlass", "Net", "Palm", "Cliff" })
+            Test("look material: " + m, Resources.Load<Material>("Look/" + m) != null);
+        Test("look: list of trees, grass and lamps", Resources.Load<TextAsset>("Look/plants") != null);
         return ok;
     }
 

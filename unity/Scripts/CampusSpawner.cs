@@ -225,6 +225,7 @@ public class CampusSpawner : MonoBehaviour
                 foreach (var c in go.GetComponentsInChildren<Collider>()) Kill(c);
                 float jitter = rule != null ? rule.sizeJitter : 0f;
                 FitHeight(go, rule, it.height_m, 1f + jitter * ((float)rnd.NextDouble() * 2f - 1f));
+                MakeSolid(go, it.label);
                 spawned[it.key] = go;
             }
             else
@@ -237,6 +238,25 @@ public class CampusSpawner : MonoBehaviour
         var gone = new List<string>();
         foreach (var kv in spawned) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
         foreach (var k in gone) { if (spawned[k] != null) Kill(spawned[k]); spawned.Remove(k); }
+    }
+
+    /// The player walks around the object. Tall things (tree, lamp, sign) only stop at the trunk or pole.
+    static void MakeSolid(GameObject go, string label)
+    {
+        var turn = go.transform.rotation; go.transform.rotation = Quaternion.identity;       // measure it unturned
+        var rs = go.GetComponentsInChildren<Renderer>();
+        if (rs.Length > 0)
+        {
+            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+            bool pole = b.size.y > 1.9f || SimpleProps.IsTreeName(label);
+            var middle = pole ? go.transform.position : b.center; var size = pole ? new Vector3(0.45f, 4f, 0.45f) : new Vector3(Mathf.Clamp(b.size.x, 0.3f, 5f), 4f, Mathf.Clamp(b.size.z, 0.3f, 5f));
+            var o = new GameObject("Stop").AddComponent<UnityEngine.AI.NavMeshObstacle>();
+            o.transform.SetParent(go.transform, true); o.transform.position = new Vector3(middle.x, go.transform.position.y + 1f, middle.z); o.transform.rotation = Quaternion.identity;
+            var k = o.transform.lossyScale; o.shape = UnityEngine.AI.NavMeshObstacleShape.Box; o.center = Vector3.zero;
+            o.size = new Vector3(size.x / Mathf.Max(1e-4f, Mathf.Abs(k.x)), size.y / Mathf.Max(1e-4f, Mathf.Abs(k.y)), size.z / Mathf.Max(1e-4f, Mathf.Abs(k.z)));
+            o.carveOnlyStationary = false; o.carving = true;
+        }
+        go.transform.rotation = turn;
     }
 
     LabelPrefab FindRule(string label)
